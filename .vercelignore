@@ -1,0 +1,6 @@
+node_modules
+.env
+.git
+backend
+*.log
+.DS_Store

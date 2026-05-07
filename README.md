@@ -164,6 +164,92 @@ Gemini API ключ указан в `.env`:
 GEMINI_API_KEY=AIzaSyCTTpAxZBc5prJ_hlExiMxhP22osW2KjLk
 ```
 
+## 🚀 Деплой на Vercel
+
+### Подготовка проекта
+
+Проект уже настроен для деплоя на Vercel с помощью `vercel.json`:
+
+```json
+{
+  "version": 2,
+  "builds": [
+    {
+      "src": "frontend/package.json",
+      "use": "@vercel/static-build",
+      "config": { "distDir": "dist" }
+    },
+    {
+      "src": "api/index.js",
+      "use": "@vercel/node"
+    }
+  ],
+  "routes": [
+    { "src": "/api/(.*)", "dest": "/api/index.js" },
+    { "src": "/(.*)", "dest": "/frontend/dist/$1" }
+  ]
+}
+```
+
+### Шаги деплоя
+
+1. **Установите Vercel CLI**:
+   ```bash
+   npm install -g vercel
+   ```
+
+2. **Войдите в аккаунт**:
+   ```bash
+   vercel login
+   ```
+
+3. **Настройте переменные окружения в Vercel Dashboard**:
+   - `DB_USER` — пользователь PostgreSQL
+   - `DB_HOST` — хост базы данных
+   - `DB_NAME` — имя базы данных
+   - `DB_PASSWORD` — пароль базы данных
+   - `DB_PORT` — порт (обычно 5432)
+   - `GEMINI_API_KEY` — ключ API Gemini
+   - `NODE_ENV` — production
+
+4. **Деплой проекта**:
+   ```bash
+   vercel
+   ```
+
+5. **Для production деплоя**:
+   ```bash
+   vercel --prod
+   ```
+
+### Структура для Vercel
+
+```
+linguaquest/
+├── api/                  # Serverless функции
+│   ├── config/
+│   │   └── database.js
+│   ├── routes/
+│   │   ├── userRoutes.js
+│   │   ├── themeRoutes.js
+│   │   ├── audioRoutes.js
+│   │   └── achievementRoutes.js
+│   ├── index.js         # Главный API endpoint
+│   └── package.json
+├── frontend/            # Static build
+│   └── dist/           # Собранные файлы
+├── vercel.json         # Конфигурация Vercel
+└── .vercelignore       # Исключения при деплое
+```
+
+### База данных
+
+Для production рекомендуется использовать:
+- **Vercel Postgres** (встроенное решение)
+- **Supabase** (бесплатный tier)
+- **Neon** (serverless PostgreSQL)
+- **Railway** (простой деплой PostgreSQL)
+
 ## 📄 Лицензия
 
 © 2026 LinguaQuest. AI-powered language trainer.
