@@ -86,11 +86,11 @@ export default function MobileMenu({ currentTab, setCurrentTab, user, navItems, 
               {/* User stats */}
               <div className="p-4 bg-gradient-to-r from-blue-50 to-cyan-50 border-b border-gray-200 flex-shrink-0">
                 <div className="flex flex-col space-y-3">
-                  {user.email && user.email !== 'guest' && user.username ? (
+                  {user.email && user.email !== 'guest' ? (
                     <>
                       <div className="flex items-center space-x-2">
                         <User className="w-6 h-6 text-blue-600" />
-                        <span className="text-sm font-medium text-gray-900">{user.name || user.username}</span>
+                        <span className="text-sm font-medium text-gray-900">{user.name}</span>
                       </div>
                       <div className="flex justify-between items-center">
                         <div className="text-xs font-medium text-gray-600 flex items-center space-x-1">

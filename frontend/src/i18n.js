@@ -12,7 +12,10 @@ const resources = {
 
       // Home page
       welcome: 'Добро пожаловать в LinguaQuest — тренажёр разговорник!',
-      description: 'Онлайн-платформа для тренировки произношения с помощью искусственного интеллекта',
+      descIntro: 'Онлайн-платформа для тренировки произношения с помощью',
+      descAi: 'искусственного интеллекта',
+      descAction: 'Совершенствуйте свой акцент, пополняйте словарный запас и уверенно преодолевайте языковой барьер.',
+      descResult: 'Наш умный алгоритм мгновенно оценит вашу речь, укажет на ошибки и поможет достичь идеального звучания!',
       playButton: 'Играть',
       aboutTrainer: 'О тренажёре',
       availableLanguages: 'Доступные языки',
@@ -58,7 +61,10 @@ const resources = {
       themes: 'Themes',
       achievements: 'Achievements',
       welcome: 'Welcome to LinguaQuest - Speech Trainer!',
-      description: 'Online platform for pronunciation training using AI',
+      descIntro: 'Online platform for pronunciation training using',
+      descAi: 'artificial intelligence',
+      descAction: 'Perfect your accent, expand your vocabulary, and confidently overcome the language barrier.',
+      descResult: 'Our smart algorithm instantly evaluates your speech, highlights mistakes, and helps you achieve flawless pronunciation!',
       playButton: 'Play',
       aboutTrainer: 'About Trainer',
       availableLanguages: 'Available Languages',

@@ -85,8 +85,9 @@ export default function ProfileMenu({ user, onLogout, onUpdateUser }) {
     }
   }
 
-  const xpForNextLevel = user.level * 100
-  const xpProgress = (user.xp % 100) / 100 * 100
+  const currentLevelXp = Math.pow(user.level - 1, 2) * 100;
+  const xpForNextLevel = Math.pow(user.level, 2) * 100;
+  const xpProgress = Math.max(0, Math.min(100, ((user.xp - currentLevelXp) / (xpForNextLevel - currentLevelXp)) * 100));
 
   return (
     <div className="relative" ref={menuRef}>
@@ -107,7 +108,7 @@ export default function ProfileMenu({ user, onLogout, onUpdateUser }) {
 
       {/* Dropdown Menu */}
       {isOpen && (
-        <div className="absolute right-0 mt-2 w-80 bg-white dark:bg-gray-800 rounded-2xl shadow-2xl border border-gray-100 dark:border-gray-700 z-50 overflow-hidden">
+        <div className="fixed inset-x-4 top-16 sm:absolute sm:inset-auto sm:right-0 sm:mt-2 sm:w-80 bg-white dark:bg-gray-800 rounded-2xl shadow-2xl border border-gray-100 dark:border-gray-700 z-[100] overflow-hidden">
           {/* Tabs */}
           <div className="flex border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900">
             <button

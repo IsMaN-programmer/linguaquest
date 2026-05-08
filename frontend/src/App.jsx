@@ -151,11 +151,11 @@ function App() {
 
   // Сохранение данных пользователя в localStorage при изменениях
   useEffect(() => {
-    if (userFromStorage && user.email) {
-      // Сохраняем текущего пользователя
-      localStorage.setItem('linguaquest_user', JSON.stringify(user))
-      
-      // Обновляем пользователя в массиве всех пользователей
+    // Всегда сохраняем текущую сессию (в том числе прогресс гостя)
+    localStorage.setItem('linguaquest_user', JSON.stringify(user))
+    
+    // Если пользователь авторизован, обновляем его данные в "базе"
+    if (user.email) {
       const usersData = localStorage.getItem('linguaquest_users')
       if (usersData) {
         const users = JSON.parse(usersData)
@@ -166,7 +166,7 @@ function App() {
         }
       }
     }
-  }, [user, userFromStorage])
+  }, [user])
 
   // Автоматическое повышение уровня при накоплении XP
   useEffect(() => {
@@ -329,16 +329,21 @@ function App() {
               )}
             </div>
 
-            {/* Mobile menu */}
-            <MobileMenu 
-              currentTab={currentTab}
-              setCurrentTab={setCurrentTab}
-              user={user}
-              navItems={NAV_ITEMS}
-              onAuthClick={() => setAuthOpen(true)}
-              onUserClick={() => setAuthOpen(true)}
-              onLogout={handleLogout}
-            />
+            {/* Mobile menu area */}
+            <div className="md:hidden flex items-center gap-2">
+              {userFromStorage && (
+                <ProfileMenu user={user} onLogout={handleLogout} onUpdateUser={handleUpdateUser} />
+              )}
+              <MobileMenu 
+                currentTab={currentTab}
+                setCurrentTab={setCurrentTab}
+                user={user}
+                navItems={NAV_ITEMS}
+                onAuthClick={() => setAuthOpen(true)}
+                onUserClick={() => setAuthOpen(true)}
+                onLogout={handleLogout}
+              />
+            </div>
           </div>
         </div>
       </nav>

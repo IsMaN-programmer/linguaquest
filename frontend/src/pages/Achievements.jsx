@@ -5,19 +5,19 @@ import { Trophy, Star, Medal, Award } from 'lucide-react'
 export default function Achievements({ user }) {
   const { t } = useTranslation()
 
-  const LEVELS = [
-    { id: 'novice', name: t('novice'), xp: 0, icon: '👶', color: 'text-gray-500' },
-    { id: 'student', name: t('student'), xp: 100, icon: '📖', color: 'text-green-500' },
-    { id: 'scholar', name: t('scholar'), xp: 500, icon: '🎓', color: 'text-blue-500' },
-    { id: 'expert', name: t('expert'), xp: 1000, icon: '🧠', color: 'text-purple-500' },
-    { id: 'master', name: t('master'), xp: 5000, icon: '🏆', color: 'text-yellow-500' },
-  ]
+  // Current level based on dynamic XP formula
+  const currentLevelXp = Math.pow(user.level - 1, 2) * 100;
+  const nextLevelXp = Math.pow(user.level, 2) * 100;
+  const xpProgress = Math.max(0, Math.min(100, ((user.xp - currentLevelXp) / (nextLevelXp - currentLevelXp)) * 100));
 
-  // Current level based on XP
-  const currentLevelIndex = LEVELS.findIndex((l, i) => user.xp >= l.xp && (i === LEVELS.length - 1 || user.xp < LEVELS[i + 1].xp))
-  const currentLevel = LEVELS[Math.max(0, currentLevelIndex)]
-  const nextLevel = LEVELS[Math.min(LEVELS.length - 1, currentLevelIndex + 1)]
-  const xpProgress = nextLevel ? ((user.xp - nextLevel.xp) / 1000) * 100 : 100
+  const getRank = (level) => {
+    if (level < 2) return { name: t('novice'), icon: '👶' };
+    if (level < 4) return { name: t('student'), icon: '📖' };
+    if (level < 6) return { name: t('scholar'), icon: '🎓' };
+    if (level < 8) return { name: t('expert'), icon: '🧠' };
+    return { name: t('master'), icon: '🏆' };
+  }
+  const currentRank = getRank(user.level);
 
   // Sample leaderboard
   const leaderboard = [
@@ -43,10 +43,10 @@ export default function Achievements({ user }) {
             <Star className="w-5 h-5 sm:w-6 sm:h-6" />
             {t('levels')}
           </h2>
-          <div className="text-5xl sm:text-6xl font-bold mb-3 sm:mb-4">{currentLevel.icon}</div>
-          <div className="text-2xl sm:text-3xl font-bold">{currentLevel.name}</div>
+          <div className="text-5xl sm:text-6xl font-bold mb-3 sm:mb-4">{currentRank.icon}</div>
+          <div className="text-2xl sm:text-3xl font-bold">Уровень {user.level} - {currentRank.name}</div>
           <div className="mt-3 sm:mt-4 text-blue-200 text-sm sm:text-base">
-            {user.xp} / {nextLevel ? nextLevel.xp : 5000} {t('xp')}
+            {user.xp} / {nextLevelXp} {t('xp')}
           </div>
           <div className="mt-4 sm:mt-6">
             <div className="flex justify-between text-xs sm:text-sm mb-2 text-blue-200">
@@ -88,7 +88,7 @@ export default function Achievements({ user }) {
         </div>
 
         {/* XP Summary */}
-        <div className="bg-gradient-to-br from-green-50 to-emerald-50 rounded-2xl sm:rounded-3xl p-6 sm:p-8 border border-green-100">
+        <div className="bg-gradient-to-br from-green-50 to-emerald-50 rounded-2xl sm:rounded-3xl p-6 sm:p-8 border border-green-100 shadow-lg">
           <h2 className="text-xl sm:text-2xl font-bold mb-3 sm:mb-4 text-green-900 flex items-center gap-2">
             <Star className="w-5 h-5 sm:w-6 sm:h-6 text-green-600" />
             {t('xp')}

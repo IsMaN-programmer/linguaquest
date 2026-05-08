@@ -305,9 +305,17 @@ export default function Home({ onPlay }) {
         <motion.h1 initial={{ y: 20 }} animate={{ y: 0 }} className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-bold text-gray-900 px-4">
           {t('welcome')}
         </motion.h1>
-        <motion.p initial={{ y: 20 }} animate={{ y: 0 }} transition={{ delay: 0.1 }} className="text-base sm:text-lg md:text-xl text-gray-600 max-w-2xl mx-auto px-4">
-          {t('description')}
-        </motion.p>
+        <motion.div initial={{ y: 20 }} animate={{ y: 0 }} transition={{ delay: 0.1 }} className="max-w-3xl mx-auto px-4 space-y-4 sm:space-y-5 mb-8">
+          <p className="text-base sm:text-lg md:text-xl text-gray-600 dark:text-gray-400 leading-relaxed">
+            {t('descIntro')} <span className="font-bold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/30 px-1 py-0.5 rounded-md inline-block">{t('descAi')}</span>.
+          </p>
+          <p className="text-lg sm:text-xl md:text-2xl font-medium text-gray-800 dark:text-gray-200 leading-relaxed">
+            {t('descAction')}
+          </p>
+          <p className="text-sm sm:text-base text-gray-500 dark:text-gray-400 leading-relaxed">
+            {t('descResult')}
+          </p>
+        </motion.div>
         <motion.button initial={{ y: 20 }} animate={{ y: 0 }} transition={{ delay: 0.2 }} onClick={onPlay} className="px-6 sm:px-8 py-3 sm:py-4 bg-blue-600 text-white rounded-xl font-semibold text-base sm:text-lg shadow-lg hover:bg-blue-700 hover:shadow-xl transition-all transform hover:-translate-y-1">
           {t('playButton')} 🎮
         </motion.button>
