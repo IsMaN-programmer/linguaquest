@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Mic, Volume2, CheckCircle, AlertCircle } from 'lucide-react'
+import { themesContent } from '../data/themesContent'
 
 const LEVELS = [
   { id: 'words', label: 'Слова', icon: '🔤' },
@@ -11,9 +12,18 @@ const LEVELS = [
 ]
 
 const LANGUAGES = [
-  { id: 'ru', label: 'Русский', flag: '🇷🇺' },
-  { id: 'en', label: 'Английский', flag: '🇬🇧' },
-  { id: 'sah', label: 'Якутский', flag: '🇸äh' },
+  { id: 'ru', label: 'Русский', flag: '/flags/russia.webp' },
+  { id: 'en', label: 'Английский', flag: '/flags/uk.webp' },
+  { id: 'sah', label: 'Якутский', flag: '/flags/yakutia.png' },
+]
+
+// Темы для выбора
+const THEMES_LIST = [
+  { id: 'travel', title: 'Путешествия', icon: '✈️' },
+  { id: 'food', title: 'Еда и Рестораны', icon: '🍽️' },
+  { id: 'work', title: 'Работа', icon: '💼' },
+  { id: 'meetings', title: 'Знакомства', icon: '👋' },
+  { id: 'shopping', title: 'Покупки', icon: '🛍️' },
 ]
 
 export default function PlayPage({
@@ -29,6 +39,7 @@ export default function PlayPage({
   userAudio,
   setUserAudio,
   setIsRecordingParent,
+  onChangeTheme,
 }) {
   const { t } = useTranslation()
   const [isPlaying, setIsPlaying] = useState(false)
@@ -36,8 +47,30 @@ export default function PlayPage({
   const [recordingTime, setRecordingTime] = useState(0)
   const [showFeedback, setShowFeedback] = useState(false)
   const [feedbackMessage, setFeedbackMessage] = useState('')
+  const [currentTheme, setCurrentTheme] = useState(theme || THEMES_LIST[0])
+  const [currentContent, setCurrentContent] = useState(null)
+  const [currentIndex, setCurrentIndex] = useState(0)
 
   const recognitionRef = useRef(null)
+
+  // Обновляем тему при изменении prop theme
+  useEffect(() => {
+    if (theme) {
+      setCurrentTheme(theme)
+    }
+  }, [theme])
+
+  // Загружаем контент при изменении темы, языка или уровня
+  useEffect(() => {
+    if (currentTheme && selectedLanguage && selectedDifficulty) {
+      const themeData = themesContent[currentTheme.id]
+      if (themeData && themeData[selectedDifficulty]) {
+        const content = themeData[selectedDifficulty][selectedLanguage]
+        setCurrentContent(content)
+        setCurrentIndex(0)
+      }
+    }
+  }, [currentTheme, selectedLanguage, selectedDifficulty])
 
   // Simulated AI scoring
   const simulateScoring = () => {
@@ -87,7 +120,7 @@ export default function PlayPage({
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="max-w-4xl mx-auto">
       {/* Language Selection */}
       <div className="mb-6 sm:mb-8">
-        <h2 className="text-xl sm:text-2xl font-bold mb-3 sm:mb-4 text-gray-800">{t('selectLanguage')}</h2>
+        <h2 className="text-xl sm:text-2xl font-bold mb-3 sm:mb-4 text-gray-800 dark:text-white">{t('selectLanguage')}</h2>
         <div className="flex flex-wrap gap-2 sm:gap-3">
           {LANGUAGES.map(lang => (
             <button
@@ -99,32 +132,38 @@ export default function PlayPage({
               className={`flex items-center gap-2 px-4 sm:px-5 py-2 sm:py-3 rounded-lg sm:rounded-xl font-medium transition-all text-sm sm:text-base ${
                 selectedLanguage === lang.id
                   ? 'bg-blue-600 text-white shadow-lg transform scale-105'
-                  : 'bg-white text-gray-600 hover:bg-blue-50 border-2 border-transparent hover:border-blue-200'
+                  : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-blue-50 dark:hover:bg-gray-700 border-2 border-transparent hover:border-blue-200 dark:hover:border-blue-500'
               }`}
             >
-              <span className="text-xl sm:text-2xl">{lang.flag}</span>
-              <span className="hidden sm:inline">{lang.label}</span>
+              <img src={lang.flag} alt={lang.label} className="w-6 h-6 sm:w-8 sm:h-8 object-cover rounded" />
+              <span>{lang.label}</span>
             </button>
           ))}
         </div>
       </div>
 
       {/* Theme Selection */}
-      {theme && (
+      {currentTheme && (
         <div className="mb-6 sm:mb-8 bg-gradient-to-r from-blue-600 to-cyan-600 rounded-2xl sm:rounded-3xl p-6 sm:p-8 text-white shadow-xl">
           <div className="flex items-center gap-3 sm:gap-4">
-            <span className="text-4xl sm:text-5xl md:text-6xl">{theme.icon}</span>
+            <span className="text-4xl sm:text-5xl md:text-6xl">{currentTheme.icon}</span>
             <div className="flex-1 min-w-0">
-              <h2 className="text-xl sm:text-2xl md:text-3xl font-bold truncate">{theme.title}</h2>
-              <p className="text-blue-100 text-sm sm:text-base md:text-lg line-clamp-2">{theme.description}</p>
+              <h2 className="text-xl sm:text-2xl md:text-3xl font-bold truncate">{currentTheme.title}</h2>
+              <p className="text-blue-100 text-sm sm:text-base md:text-lg line-clamp-2">{currentTheme.description}</p>
             </div>
+            <button
+              onClick={onChangeTheme}
+              className="px-4 py-2 bg-white/20 hover:bg-white/30 rounded-lg text-sm font-medium transition-colors whitespace-nowrap"
+            >
+              Сменить тему
+            </button>
           </div>
         </div>
       )}
 
       {/* Difficulty Selection */}
       <div className="mb-6 sm:mb-8">
-        <h2 className="text-xl sm:text-2xl font-bold mb-3 sm:mb-4 text-gray-800">{t('selectLevel')}</h2>
+        <h2 className="text-xl sm:text-2xl font-bold mb-3 sm:mb-4 text-gray-800 dark:text-white">{t('selectLevel')}</h2>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
           {LEVELS.map(level => (
             <button
@@ -135,22 +174,22 @@ export default function PlayPage({
               }}
               className={`p-4 sm:p-6 rounded-xl sm:rounded-2xl flex flex-col items-center gap-2 sm:gap-3 transition-all ${
                 selectedDifficulty === level.id
-                  ? 'bg-blue-50 border-2 border-blue-600 shadow-lg'
-                  : 'bg-white border border-gray-200 hover:border-blue-300 hover:shadow-md'
+                  ? 'bg-blue-50 dark:bg-blue-900/30 border-2 border-blue-600 shadow-lg'
+                  : 'bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 hover:border-blue-300 dark:hover:border-blue-500 hover:shadow-md'
               }`}
             >
               <span className="text-3xl sm:text-4xl">{level.icon}</span>
-              <span className="font-medium text-gray-900 text-sm sm:text-base text-center">{level.label}</span>
+              <span className="font-medium text-gray-900 dark:text-white text-sm sm:text-base text-center">{level.label}</span>
             </button>
           ))}
         </div>
       </div>
 
       {/* Main Interaction Area */}
-      <div className="bg-white rounded-2xl sm:rounded-3xl shadow-xl overflow-hidden">
-        <div className="p-6 sm:p-8 border-b border-gray-100">
-          <h2 className="text-lg sm:text-xl font-semibold text-gray-800 mb-4 sm:mb-6 flex items-center gap-2">
-            <Volume2 className="w-4 h-4 sm:w-5 sm:h-5 text-blue-600" />
+      <div className="bg-white dark:bg-gray-800 rounded-2xl sm:rounded-3xl shadow-xl overflow-hidden">
+        <div className="p-6 sm:p-8 border-b border-gray-100 dark:border-gray-700">
+          <h2 className="text-lg sm:text-xl font-semibold text-gray-800 dark:text-white mb-4 sm:mb-6 flex items-center gap-2">
+            <Volume2 className="w-4 h-4 sm:w-5 sm:h-5 text-blue-600 dark:text-blue-400" />
             {t('playAudio')}
           </h2>
           <div className="flex items-center gap-3 sm:gap-4">
@@ -165,16 +204,57 @@ export default function PlayPage({
                 <PlayIcon />
               )}
             </button>
-            <span className="text-gray-600 text-sm sm:text-base line-clamp-2">
-              Эталонное аудио — {theme?.title} ({selectedDifficulty})
-            </span>
+            <div className="flex-1">
+              {currentContent && currentContent.length > 0 ? (
+                selectedDifficulty === 'dialogues' ? (
+                  <div className="space-y-2">
+                    {currentContent[currentIndex]?.lines?.map((line, idx) => (
+                      <div key={idx} className="text-gray-800 dark:text-gray-200">
+                        <span className="font-semibold">{line.speaker}:</span> {line.text}
+                      </div>
+                    )) || <span className="text-gray-600 dark:text-gray-300">Нет данных</span>}
+                  </div>
+                ) : (
+                  <span className="text-gray-800 dark:text-gray-200 text-lg sm:text-xl font-medium">
+                    {typeof currentContent[currentIndex] === 'string' 
+                      ? currentContent[currentIndex] 
+                      : 'Нет данных'}
+                  </span>
+                )
+              ) : (
+                <span className="text-gray-600 dark:text-gray-300 text-sm sm:text-base">
+                  {currentTheme?.title} — {LEVELS.find(l => l.id === selectedDifficulty)?.label}
+                </span>
+              )}
+            </div>
+            {currentContent && currentContent.length > 0 && (
+              <div className="flex gap-2">
+                <button
+                  onClick={() => setCurrentIndex(Math.max(0, currentIndex - 1))}
+                  disabled={currentIndex === 0}
+                  className="px-3 py-1 bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-lg text-sm disabled:opacity-50"
+                >
+                  ←
+                </button>
+                <span className="text-gray-600 dark:text-gray-400 text-sm self-center">
+                  {currentIndex + 1} / {currentContent.length}
+                </span>
+                <button
+                  onClick={() => setCurrentIndex(Math.min(currentContent.length - 1, currentIndex + 1))}
+                  disabled={currentIndex === currentContent.length - 1}
+                  className="px-3 py-1 bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-lg text-sm disabled:opacity-50"
+                >
+                  →
+                </button>
+              </div>
+            )}
           </div>
         </div>
 
         {/* Recording Section */}
-        <div className="p-6 sm:p-8 bg-gray-50">
-          <h2 className="text-lg sm:text-xl font-semibold text-gray-800 mb-4 sm:mb-6 flex items-center gap-2">
-            <Mic className="w-4 h-4 sm:w-5 sm:h-5 text-green-600" />
+        <div className="p-6 sm:p-8 bg-gray-50 dark:bg-gray-900">
+          <h2 className="text-lg sm:text-xl font-semibold text-gray-800 dark:text-white mb-4 sm:mb-6 flex items-center gap-2">
+            <Mic className="w-4 h-4 sm:w-5 sm:h-5 text-green-600 dark:text-green-400" />
             {isRecording ? t('recording') : t('record')}
           </h2>
 

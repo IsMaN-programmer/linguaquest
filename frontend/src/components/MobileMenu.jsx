@@ -1,9 +1,10 @@
 import { useState, useEffect } from 'react'
 import { createPortal } from 'react-dom'
-import { Menu, X } from 'lucide-react'
+import { Menu, X, User, LockKeyhole, LogOut } from 'lucide-react'
 
-export default function MobileMenu({ currentTab, setCurrentTab, user, navItems }) {
+export default function MobileMenu({ currentTab, setCurrentTab, user, navItems, onAuthClick, onUserClick, onLogout }) {
   const [isOpen, setIsOpen] = useState(false)
+  const [showAuth, setShowAuth] = useState(!user.email || user.email === 'guest')
 
   // Block body scroll when menu is open
   useEffect(() => {
@@ -83,10 +84,50 @@ export default function MobileMenu({ currentTab, setCurrentTab, user, navItems }
               </div>
 
               {/* User stats */}
-              <div className="p-4 bg-white border-b border-gray-200 flex-shrink-0">
-                <div className="flex flex-col space-y-2">
-                  <span className="text-sm font-medium text-gray-600">XP: {user.xp}</span>
-                  <span className="text-sm font-medium text-gray-600">Уровень: {user.level}</span>
+              <div className="p-4 bg-gradient-to-r from-blue-50 to-cyan-50 border-b border-gray-200 flex-shrink-0">
+                <div className="flex flex-col space-y-3">
+                  {user.email && user.email !== 'guest' && user.username ? (
+                    <>
+                      <div className="flex items-center space-x-2">
+                        <User className="w-6 h-6 text-blue-600" />
+                        <span className="text-sm font-medium text-gray-900">{user.name || user.username}</span>
+                      </div>
+                      <div className="flex justify-between items-center">
+                        <div className="text-xs font-medium text-gray-600 flex items-center space-x-1">
+                          <span>XP: {user.xp}</span>
+                          <span className="w-1 h-1 bg-gray-300 rounded-full"></span>
+                          <span>Ур: {user.level}</span>
+                        </div>
+                      </div>
+                      <button
+                        onClick={() => {
+                          onLogout()
+                          setIsOpen(false)
+                        }}
+                        className="w-full mt-3 py-2 bg-red-100 text-red-700 rounded-md text-sm font-medium hover:bg-red-200 transition-colors flex items-center justify-center space-x-2"
+                      >
+                        <LogOut className="w-4 h-4" />
+                        <span>Выйти</span>
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <span className="text-sm font-medium text-gray-600">Гость</span>
+                      <div className="flex justify-between items-center">
+                        <div className="text-xs font-medium text-gray-600 flex items-center space-x-1">
+                          <span>XP: {user.xp}</span>
+                          <span className="w-1 h-1 bg-gray-300 rounded-full"></span>
+                          <span>Ур: {user.level}</span>
+                        </div>
+                      </div>
+                      <button
+                        onClick={onAuthClick}
+                        className="w-full mt-3 py-2 bg-blue-600 text-white rounded-md text-sm font-medium hover:bg-blue-700 transition-colors"
+                      >
+                        Войти / Регистрация
+                      </button>
+                    </>
+                  )}
                 </div>
               </div>
 

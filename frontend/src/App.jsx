@@ -5,6 +5,8 @@ import PlayPage from './pages/Play'
 import Themes from './pages/Themes'
 import Achievements from './pages/Achievements'
 import MobileMenu from './components/MobileMenu'
+import AuthModal from './components/AuthModal'
+import ProfileMenu from './components/ProfileMenu'
 
 // Navigation tabs
 const NAV_ITEMS = [
@@ -53,7 +55,7 @@ const INITIAL_USER = {
   xp: 0,
   level: 1,
   medals: [],
-  themes: {},
+  unlockedThemes: ['travel', 'food', 'work'], // Первые 3 темы открыты по умолчанию
   name: 'Гость',
 }
 
@@ -68,9 +70,124 @@ function App() {
   const [isRecording, setIsRecording] = useState(false)
   const [audioUrl, setAudioUrl] = useState(null)
   const [userAudio, setUserAudio] = useState(null)
+  const [authOpen, setAuthOpen] = useState(false)
+  const [userFromStorage, setUserFromStorage] = useState(null)
+
+  // Загрузка последней выбранной темы из localStorage
+  useEffect(() => {
+    const savedTheme = localStorage.getItem('linguaquest_last_theme')
+    if (savedTheme && !selectedTheme) {
+      try {
+        const parsedTheme = JSON.parse(savedTheme)
+        setSelectedTheme(parsedTheme)
+      } catch (error) {
+        console.error('Ошибка загрузки темы:', error)
+      }
+    }
+  }, [])
+
+  // Загрузка данных пользователя из localStorage при запуске и изменениях
+  useEffect(() => {
+    const loadUser = () => {
+      const savedUser = localStorage.getItem('linguaquest_user')
+      if (savedUser) {
+        try {
+          const parsedUser = JSON.parse(savedUser)
+          setUser(parsedUser)
+          setUserFromStorage(parsedUser)
+        } catch (error) {
+          console.error('Ошибка загрузки данных пользователя:', error)
+        }
+      } else {
+        setUserFromStorage(null)
+      }
+    }
+    
+    loadUser()
+    
+    // Слушаем изменения в localStorage
+    const handleStorageChange = (e) => {
+      if (e.key === 'linguaquest_user') {
+        loadUser()
+      }
+    }
+    
+    window.addEventListener('storage', handleStorageChange)
+    return () => window.removeEventListener('storage', handleStorageChange)
+  }, [])
+
+  // Обработчик успешной авторизации
+  const handleAuthSuccess = (userData) => {
+    setUserFromStorage(userData)
+    setUser(prev => ({ ...prev, ...userData }))
+    setAuthOpen(false)
+  }
+
+  // Обработчик выхода из аккаунта
+  const handleLogout = () => {
+    localStorage.removeItem('linguaquest_user')
+    setUserFromStorage(null)
+    setUser(INITIAL_USER)
+  }
+
+  // Обработчик обновления данных пользователя
+  const handleUpdateUser = (updatedUser) => {
+    setUser(updatedUser)
+    setUserFromStorage(updatedUser)
+    localStorage.setItem('linguaquest_user', JSON.stringify(updatedUser))
+    
+    // Обновляем в массиве пользователей
+    const usersData = localStorage.getItem('linguaquest_users')
+    if (usersData) {
+      const users = JSON.parse(usersData)
+      const userIndex = users.findIndex(u => u.email === updatedUser.email)
+      if (userIndex !== -1) {
+        users[userIndex] = updatedUser
+        localStorage.setItem('linguaquest_users', JSON.stringify(users))
+      }
+    }
+  }
+
+  // Сохранение данных пользователя в localStorage при изменениях
+  useEffect(() => {
+    if (userFromStorage && user.email) {
+      // Сохраняем текущего пользователя
+      localStorage.setItem('linguaquest_user', JSON.stringify(user))
+      
+      // Обновляем пользователя в массиве всех пользователей
+      const usersData = localStorage.getItem('linguaquest_users')
+      if (usersData) {
+        const users = JSON.parse(usersData)
+        const userIndex = users.findIndex(u => u.email === user.email)
+        if (userIndex !== -1) {
+          users[userIndex] = user
+          localStorage.setItem('linguaquest_users', JSON.stringify(users))
+        }
+      }
+    }
+  }, [user, userFromStorage])
+
+  // Автоматическое повышение уровня при накоплении XP
+  useEffect(() => {
+    const newLevel = Math.floor(user.xp / 100) + 1
+    if (newLevel !== user.level) {
+      setUser(prev => ({ ...prev, level: newLevel }))
+    }
+  }, [user.xp, user.level])
+
+  // Разблокировка новых тем при достижении уровня
+  useEffect(() => {
+    const themesToUnlock = Math.min(3 + Math.floor((user.level - 1) / 2), THEMES_DATA.length)
+    const unlockedThemeIds = THEMES_DATA.slice(0, themesToUnlock).map(t => t.id)
+    
+    if (unlockedThemeIds.length > user.unlockedThemes.length) {
+      setUser(prev => ({ ...prev, unlockedThemes: unlockedThemeIds }))
+    }
+  }, [user.level, user.unlockedThemes.length])
 
   const handlePlayTheme = (theme) => {
     setSelectedTheme(theme)
+    localStorage.setItem('linguaquest_last_theme', JSON.stringify(theme))
     setCurrentTab('play')
   }
 
@@ -102,21 +219,22 @@ function App() {
         userAudio={userAudio}
         setUserAudio={setUserAudio}
         setIsRecording={setIsRecording}
+        onChangeTheme={() => setCurrentTab('themes')}
       />
-      case 'themes': return <Themes themes={THEMES_DATA} onPlay={handlePlayTheme} />
+      case 'themes': return <Themes themes={THEMES_DATA} onPlay={handlePlayTheme} unlockedThemes={user.unlockedThemes} />
       case 'achievements': return <Achievements user={user} />
       default: return <Home onPlay={() => setCurrentTab('play')} />
     }
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-blue-50 to-white">
-      <nav className="sticky top-0 bg-white/80 backdrop-blur-md border-b border-blue-100 z-30">
+    <div className="min-h-screen bg-gradient-to-b from-blue-50 to-white dark:from-gray-900 dark:to-gray-800 transition-colors duration-300">
+      <nav className="sticky top-0 bg-white/80 dark:bg-gray-900/80 backdrop-blur-md border-b border-blue-100 dark:border-gray-700 z-30 transition-colors duration-300">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center h-16">
             {/* Logo */}
             <div className="flex items-center cursor-pointer" onClick={() => setCurrentTab('home')}>
-              <span className="text-xl sm:text-2xl font-bold text-blue-600">LinguaQuest</span>
+              <span className="text-xl sm:text-2xl font-bold text-blue-600 dark:text-blue-400">LinguaQuest</span>
               <span className="ml-2 text-xl sm:text-2xl">🌍</span>
             </div>
 
@@ -128,17 +246,37 @@ function App() {
                   onClick={() => setCurrentTab(item.id)}
                   className={`px-3 py-2 rounded-md text-sm font-medium transition-colors ${
                     currentTab === item.id
-                      ? 'text-blue-600 bg-blue-50'
-                      : 'text-gray-600 hover:text-blue-600 hover:bg-blue-50'
+                      ? 'text-blue-600 bg-blue-50 dark:text-blue-400 dark:bg-blue-900/30'
+                      : 'text-gray-600 hover:text-blue-600 hover:bg-blue-50 dark:text-gray-300 dark:hover:text-blue-400 dark:hover:bg-blue-900/30'
                   }`}
                 >
                   {item.label}
                 </button>
               ))}
-              <div className="flex items-center space-x-2 ml-4">
-                <span className="text-sm font-medium text-gray-600">XP: {user.xp}</span>
-                <span className="text-sm font-medium text-gray-600">Уровень: {user.level}</span>
-              </div>
+              {userFromStorage ? (
+                <div className="flex items-center space-x-2 ml-4">
+                  <span className="text-sm font-medium text-gray-600 dark:text-gray-300">XP: {user.xp}</span>
+                  <span className="text-sm font-medium text-gray-600 dark:text-gray-300">Уровень: {user.level}</span>
+                  <ProfileMenu user={user} onLogout={handleLogout} onUpdateUser={handleUpdateUser} />
+                </div>
+              ) : (
+                <div className="flex items-center space-x-2 ml-4">
+                  <span className="text-sm font-medium text-gray-600 dark:text-gray-300">XP: {user.xp}</span>
+                  <span className="text-sm font-medium text-gray-600 dark:text-gray-300">Уровень: {user.level}</span>
+                  <button 
+                    onClick={() => setAuthOpen(true)} 
+                    className="px-4 py-2 bg-blue-600 text-white rounded-md text-sm font-medium hover:bg-blue-700 transition-colors dark:bg-blue-500 dark:hover:bg-blue-600"
+                  >
+                    Вход
+                  </button>
+                  <button 
+                    onClick={() => setAuthOpen(true)} 
+                    className="px-4 py-2 bg-gray-100 text-gray-700 rounded-md text-sm font-medium hover:bg-gray-200 transition-colors dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600"
+                  >
+                    Регистрация
+                  </button>
+                </div>
+              )}
             </div>
 
             {/* Mobile menu */}
@@ -147,6 +285,9 @@ function App() {
               setCurrentTab={setCurrentTab}
               user={user}
               navItems={NAV_ITEMS}
+              onAuthClick={() => setAuthOpen(true)}
+              onUserClick={() => setAuthOpen(true)}
+              onLogout={handleLogout}
             />
           </div>
         </div>
@@ -190,6 +331,8 @@ function App() {
           </div>
         </div>
       </footer>
+
+              <AuthModal isOpen={authOpen} onClose={() => setAuthOpen(false)} onAuthSuccess={handleAuthSuccess} />
     </div>
   )
 }
