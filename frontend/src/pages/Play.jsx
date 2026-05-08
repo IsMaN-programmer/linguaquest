@@ -40,6 +40,8 @@ export default function PlayPage({
   setUserAudio,
   setIsRecordingParent,
   onChangeTheme,
+  userProgress,
+  onSaveProgress,
 }) {
   const { t } = useTranslation()
   const [isPlaying, setIsPlaying] = useState(false)
@@ -68,10 +70,21 @@ export default function PlayPage({
       if (themeData && themeData[selectedDifficulty]) {
         const content = themeData[selectedDifficulty][selectedLanguage]
         setCurrentContent(content)
-        setCurrentIndex(0)
+        
+        const progressKey = `${currentTheme.id}_${selectedDifficulty}_lang_${selectedLanguage}`
+        const savedProgress = userProgress?.[progressKey]
+        const lastIdx = savedProgress?.lastIndex || 0
+        setCurrentIndex(Math.min(lastIdx, content.length - 1))
       }
     }
-  }, [currentTheme, selectedLanguage, selectedDifficulty])
+  }, [currentTheme?.id, selectedLanguage, selectedDifficulty])
+
+  const handleIndexChange = (newIndex) => {
+    setCurrentIndex(newIndex)
+    if (onSaveProgress) {
+      onSaveProgress(currentTheme.id, selectedDifficulty, selectedLanguage, newIndex)
+    }
+  }
 
   // Функция для воспроизведения текста через Web Speech API
   const speakText = (text) => {
@@ -175,11 +188,11 @@ export default function PlayPage({
       }
 
       // Простое сравнение текстов для оценки
-      const similarity = calculateSimilarity(transcript.toLowerCase(), referenceText.toLowerCase())
+      const similarity = calculateSimilarity(transcript, referenceText)
       const newScore = Math.round(similarity * 10)
       
       setTimeout(() => {
-        onScore(newScore)
+        onScore(newScore, currentTheme.id, selectedDifficulty, selectedLanguage, currentIndex)
         setShowFeedback(true)
 
         if (newScore <= 5) {
@@ -207,15 +220,28 @@ export default function PlayPage({
     recognition.start()
   }
 
-  // Функция для вычисления схожести двух строк
+  // Функция для вычисления схожести двух строк со штрафами
   const calculateSimilarity = (str1, str2) => {
-    const longer = str1.length > str2.length ? str1 : str2
-    const shorter = str1.length > str2.length ? str2 : str1
+    const clean1 = str1.replace(/[.,?!]/g, '').trim().toLowerCase()
+    const clean2 = str2.replace(/[.,?!]/g, '').trim().toLowerCase()
+    
+    if (clean1 === clean2) return 1.0;
+
+    const longer = clean1.length > clean2.length ? clean1 : clean2
+    const shorter = clean1.length > clean2.length ? clean2 : clean1
     
     if (longer.length === 0) return 1.0
     
     const editDistance = levenshteinDistance(longer, shorter)
-    return (longer.length - editDistance) / longer.length
+    const rawSimilarity = (longer.length - editDistance) / longer.length
+    
+    // Penalize short words heavily if not exact match (e.g. water vs waiter)
+    if (longer.length <= 6 && editDistance > 0) {
+      return Math.max(0, rawSimilarity - 0.3)
+    }
+    
+    // For longer words/phrases, square it to make it stricter
+    return Math.pow(rawSimilarity, 1.5)
   }
 
   // Алгоритм Левенштейна для вычисления расстояния между строками
@@ -323,7 +349,22 @@ export default function PlayPage({
       </div>
 
       {/* Main Interaction Area */}
-      <div className="bg-white dark:bg-gray-800 rounded-2xl sm:rounded-3xl shadow-xl overflow-hidden">
+      <div className="bg-white dark:bg-gray-800 rounded-2xl sm:rounded-3xl shadow-xl overflow-hidden relative">
+        {(() => {
+          const progressKey = `${currentTheme?.id}_${selectedDifficulty}_lang_${selectedLanguage}`
+          const currentScores = userProgress?.[progressKey]?.scores || {}
+          const isCompleted = currentScores[currentIndex] >= 6
+          
+          if (isCompleted) {
+            return (
+              <div className="absolute top-4 right-4 bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-400 text-xs sm:text-sm px-3 py-1.5 rounded-full flex items-center gap-1.5 font-medium border border-green-200 dark:border-green-800 shadow-sm z-10">
+                <CheckCircle className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> Пройдено
+              </div>
+            )
+          }
+          return null
+        })()}
+
         <div className="p-6 sm:p-8 border-b border-gray-100 dark:border-gray-700">
           <h2 className="text-lg sm:text-xl font-semibold text-gray-800 dark:text-white mb-4 sm:mb-6 flex items-center gap-2">
             <Volume2 className="w-4 h-4 sm:w-5 sm:h-5 text-blue-600 dark:text-blue-400" />
@@ -367,7 +408,7 @@ export default function PlayPage({
             {currentContent && currentContent.length > 0 && (
               <div className="flex gap-2">
                 <button
-                  onClick={() => setCurrentIndex(Math.max(0, currentIndex - 1))}
+                  onClick={() => handleIndexChange(Math.max(0, currentIndex - 1))}
                   disabled={currentIndex === 0}
                   className="px-3 py-1 bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-lg text-sm disabled:opacity-50"
                 >
@@ -377,7 +418,7 @@ export default function PlayPage({
                   {currentIndex + 1} / {currentContent.length}
                 </span>
                 <button
-                  onClick={() => setCurrentIndex(Math.min(currentContent.length - 1, currentIndex + 1))}
+                  onClick={() => handleIndexChange(Math.min(currentContent.length - 1, currentIndex + 1))}
                   disabled={currentIndex === currentContent.length - 1}
                   className="px-3 py-1 bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-lg text-sm disabled:opacity-50"
                 >

@@ -1,9 +1,36 @@
 import { motion } from 'framer-motion'
 import { useTranslation } from 'react-i18next'
 import { Lock, Unlock, Check } from 'lucide-react'
+import { themesContent } from '../data/themesContent'
 
-export default function Themes({ themes, onPlay, unlockedThemes = [] }) {
+export default function Themes({ themes, onPlay, unlockedThemes = [], userProgress = {} }) {
   const { t } = useTranslation()
+
+  const getThemeProgress = (themeId) => {
+    if (!themesContent[themeId]) return 0;
+    
+    let totalItems = 0;
+    let completedItems = 0;
+    
+    ['words', 'phrases', 'sentences', 'dialogues'].forEach(diff => {
+      ['ru', 'en', 'sah'].forEach(lang => {
+        const items = themesContent[themeId]?.[diff]?.[lang];
+        if (items) {
+          totalItems += items.length;
+          
+          const progressKey = `${themeId}_${diff}_lang_${lang}`;
+          const scores = userProgress[progressKey]?.scores || {};
+          
+          for (let i = 0; i < items.length; i++) {
+            if (scores[i] >= 6) completedItems++;
+          }
+        }
+      });
+    });
+    
+    if (totalItems === 0) return 0;
+    return Math.round((completedItems / totalItems) * 100);
+  }
 
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="max-w-7xl mx-auto">
@@ -16,6 +43,7 @@ export default function Themes({ themes, onPlay, unlockedThemes = [] }) {
         {themes.map((theme, index) => {
           const isUnlocked = unlockedThemes.includes(theme.id)
           const requiredLevel = Math.floor(index / 2) + 1
+          const progressPercentage = isUnlocked ? getThemeProgress(theme.id) : 0
 
           return (
             <motion.div key={theme.id} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: index * 0.03 }}>
@@ -40,10 +68,10 @@ export default function Themes({ themes, onPlay, unlockedThemes = [] }) {
                   <div className="mt-auto pt-3 sm:pt-4">
                     <div className="flex justify-between text-xs text-gray-500 dark:text-gray-400 mb-1 sm:mb-2">
                       <span>Прогресс</span>
-                      <span>0%</span>
+                      <span>{progressPercentage}%</span>
                     </div>
                     <div className="h-1.5 sm:h-2 bg-gray-100 dark:bg-gray-700 rounded-full overflow-hidden">
-                      <div className="h-full bg-gradient-to-r from-blue-500 to-cyan-400 rounded-full" style={{ width: '0%' }} />
+                      <div className="h-full bg-gradient-to-r from-blue-500 to-cyan-400 rounded-full transition-all duration-500" style={{ width: `${progressPercentage}%` }} />
                     </div>
                   </div>
                 )}

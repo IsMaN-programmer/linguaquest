@@ -57,6 +57,7 @@ const INITIAL_USER = {
   medals: [],
   unlockedThemes: ['travel', 'food', 'work'], // Первые 3 темы открыты по умолчанию
   name: 'Гость',
+  progress: {}, // { [themeId_diff_lang_lang]: { lastIndex: 0, scores: { [index]: score } } }
 }
 
 function App() {
@@ -169,7 +170,7 @@ function App() {
 
   // Автоматическое повышение уровня при накоплении XP
   useEffect(() => {
-    const newLevel = Math.floor(user.xp / 100) + 1
+    const newLevel = Math.floor(Math.sqrt(user.xp / 100)) + 1
     if (newLevel !== user.level) {
       setUser(prev => ({ ...prev, level: newLevel }))
     }
@@ -191,16 +192,63 @@ function App() {
     setCurrentTab('play')
   }
 
-  const handleScore = (newScore) => {
+  const handleScore = (newScore, themeId, difficulty, lang, index) => {
     setScore(newScore)
-    if (newScore >= 6) {
-      const xpGain = newScore * 10
-      setUser(prev => ({
-        ...prev,
-        xp: prev.xp + xpGain,
-        medals: newScore >= 8 ? [...prev.medals, `gold_${Date.now()}`] : prev.medals,
-      }))
+    
+    if (themeId && difficulty && lang && index !== undefined) {
+      const progressKey = `${themeId}_${difficulty}_lang_${lang}`
+      
+      setUser(prev => {
+        const prevProgress = prev.progress || {}
+        const themeProgress = prevProgress[progressKey] || { lastIndex: index, scores: {} }
+        const prevScore = themeProgress.scores[index] || 0
+        
+        let xpDelta = 0
+        if (newScore > prevScore) {
+          const getXpForScore = (s) => s >= 8 ? s * 10 : s >= 6 ? s * 5 : 0;
+          xpDelta = getXpForScore(newScore) - getXpForScore(prevScore)
+        }
+        
+        const newThemeProgress = {
+          ...themeProgress,
+          scores: {
+            ...themeProgress.scores,
+            [index]: Math.max(prevScore, newScore)
+          }
+        }
+        
+        return {
+          ...prev,
+          xp: prev.xp + Math.max(0, xpDelta),
+          medals: newScore >= 8 && prevScore < 8 ? [...prev.medals, `gold_${Date.now()}`] : prev.medals,
+          progress: {
+            ...prevProgress,
+            [progressKey]: newThemeProgress
+          }
+        }
+      })
     }
+  }
+
+  const handleSaveProgress = (themeId, difficulty, lang, lastIndex) => {
+    const progressKey = `${themeId}_${difficulty}_lang_${lang}`
+    setUser(prev => {
+      const prevProgress = prev.progress || {}
+      const themeProgress = prevProgress[progressKey] || { lastIndex: 0, scores: {} }
+      
+      if (themeProgress.lastIndex === lastIndex) return prev; // no change
+      
+      return {
+        ...prev,
+        progress: {
+          ...prevProgress,
+          [progressKey]: {
+            ...themeProgress,
+            lastIndex
+          }
+        }
+      }
+    })
   }
 
   const renderContent = () => {
@@ -220,8 +268,10 @@ function App() {
         setUserAudio={setUserAudio}
         setIsRecordingParent={setIsRecording}
         onChangeTheme={() => setCurrentTab('themes')}
+        userProgress={user.progress || {}}
+        onSaveProgress={handleSaveProgress}
       />
-      case 'themes': return <Themes themes={THEMES_DATA} onPlay={handlePlayTheme} unlockedThemes={user.unlockedThemes} />
+      case 'themes': return <Themes themes={THEMES_DATA} onPlay={handlePlayTheme} unlockedThemes={user.unlockedThemes} userProgress={user.progress || {}} />
       case 'achievements': return <Achievements user={user} />
       default: return <Home onPlay={() => setCurrentTab('play')} />
     }
