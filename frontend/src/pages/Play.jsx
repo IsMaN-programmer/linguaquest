@@ -52,6 +52,7 @@ export default function PlayPage({
   const [currentIndex, setCurrentIndex] = useState(0)
 
   const recognitionRef = useRef(null)
+  const audioRef = useRef(null)
 
   // Обновляем тему при изменении prop theme
   useEffect(() => {
@@ -72,6 +73,58 @@ export default function PlayPage({
     }
   }, [currentTheme, selectedLanguage, selectedDifficulty])
 
+  // Функция для воспроизведения текста через Web Speech API
+  const speakText = (text) => {
+    if ('speechSynthesis' in window) {
+      // Останавливаем предыдущее воспроизведение
+      window.speechSynthesis.cancel()
+      
+      const utterance = new SpeechSynthesisUtterance(text)
+      
+      // Устанавливаем язык в зависимости от выбранного
+      const langMap = {
+        'ru': 'ru-RU',
+        'en': 'en-US',
+        'sah': 'ru-RU' // Для якутского используем русский голос
+      }
+      utterance.lang = langMap[selectedLanguage] || 'ru-RU'
+      utterance.rate = 0.9 // Немного медленнее для лучшего понимания
+      
+      utterance.onstart = () => setIsPlaying(true)
+      utterance.onend = () => setIsPlaying(false)
+      utterance.onerror = () => setIsPlaying(false)
+      
+      window.speechSynthesis.speak(utterance)
+    } else {
+      alert('Ваш браузер не поддерживает синтез речи')
+    }
+  }
+
+  // Обновляем handleAudioPlay для воспроизведения текущего контента
+  const handleAudioPlay = () => {
+    if (!currentContent || currentContent.length === 0) {
+      alert('Нет контента для воспроизведения')
+      return
+    }
+
+    let textToSpeak = ''
+    
+    if (selectedDifficulty === 'dialogues') {
+      // Для диалогов озвучиваем все реплики
+      const dialogue = currentContent[currentIndex]
+      if (dialogue && dialogue.lines) {
+        textToSpeak = dialogue.lines.map(line => `${line.speaker}: ${line.text}`).join('. ')
+      }
+    } else {
+      // Для слов, фраз и предложений
+      textToSpeak = currentContent[currentIndex]
+    }
+
+    if (textToSpeak) {
+      speakText(textToSpeak)
+    }
+  }
+
   // Simulated AI scoring
   const simulateScoring = () => {
     const baseScore = Math.random() * 10
@@ -79,18 +132,53 @@ export default function PlayPage({
   }
 
   const handleRecord = () => {
+    if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+      alert('Ваш браузер не поддерживает распознавание речи. Используйте Chrome или Edge.')
+      return
+    }
+
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition
+    const recognition = new SpeechRecognition()
+
+    // Устанавливаем язык распознавания
+    const langMap = {
+      'ru': 'ru-RU',
+      'en': 'en-US',
+      'sah': 'ru-RU' // Для якутского используем русский
+    }
+    recognition.lang = langMap[selectedLanguage] || 'ru-RU'
+    recognition.continuous = false
+    recognition.interimResults = false
+
     setIsRecording(true)
     setIsRecordingParent(true)
     const startTime = Date.now()
 
-    setTimeout(() => {
+    recognition.onresult = (event) => {
+      const transcript = event.results[0][0].transcript
+      const confidence = event.results[0][0].confidence
+      
       setIsRecording(false)
       setIsRecordingParent(false)
       setRecordingTime((Date.now() - startTime) / 1000)
-      setUserAudio(`https://example.com/audio/user_${Date.now()}.wav`)
+      setUserAudio(transcript)
 
+      // Получаем эталонный текст
+      let referenceText = ''
+      if (selectedDifficulty === 'dialogues') {
+        const dialogue = currentContent[currentIndex]
+        if (dialogue && dialogue.lines) {
+          referenceText = dialogue.lines.map(line => line.text).join(' ')
+        }
+      } else {
+        referenceText = currentContent[currentIndex]
+      }
+
+      // Простое сравнение текстов для оценки
+      const similarity = calculateSimilarity(transcript.toLowerCase(), referenceText.toLowerCase())
+      const newScore = Math.round(similarity * 10)
+      
       setTimeout(() => {
-        const newScore = simulateScoring()
         onScore(newScore)
         setShowFeedback(true)
 
@@ -101,13 +189,62 @@ export default function PlayPage({
         } else {
           setFeedbackMessage(t('score8'))
         }
-      }, 1500)
-    }, 3000)
+      }, 500)
+    }
+
+    recognition.onerror = (event) => {
+      console.error('Ошибка распознавания:', event.error)
+      setIsRecording(false)
+      setIsRecordingParent(false)
+      alert('Ошибка распознавания речи: ' + event.error)
+    }
+
+    recognition.onend = () => {
+      setIsRecording(false)
+      setIsRecordingParent(false)
+    }
+
+    recognition.start()
   }
 
-  const handleAudioPlay = () => {
-    setIsPlaying(true)
-    setTimeout(() => setIsPlaying(false), 5000)
+  // Функция для вычисления схожести двух строк
+  const calculateSimilarity = (str1, str2) => {
+    const longer = str1.length > str2.length ? str1 : str2
+    const shorter = str1.length > str2.length ? str2 : str1
+    
+    if (longer.length === 0) return 1.0
+    
+    const editDistance = levenshteinDistance(longer, shorter)
+    return (longer.length - editDistance) / longer.length
+  }
+
+  // Алгоритм Левенштейна для вычисления расстояния между строками
+  const levenshteinDistance = (str1, str2) => {
+    const matrix = []
+
+    for (let i = 0; i <= str2.length; i++) {
+      matrix[i] = [i]
+    }
+
+    for (let j = 0; j <= str1.length; j++) {
+      matrix[0][j] = j
+    }
+
+    for (let i = 1; i <= str2.length; i++) {
+      for (let j = 1; j <= str1.length; j++) {
+        if (str2.charAt(i - 1) === str1.charAt(j - 1)) {
+          matrix[i][j] = matrix[i - 1][j - 1]
+        } else {
+          matrix[i][j] = Math.min(
+            matrix[i - 1][j - 1] + 1,
+            matrix[i][j - 1] + 1,
+            matrix[i - 1][j] + 1
+          )
+        }
+      }
+    }
+
+    return matrix[str2.length][str1.length]
   }
 
   const PlayIcon = () => (
@@ -267,12 +404,20 @@ export default function PlayPage({
             </button>
           </div>
 
-          {recordingTime > 0 && <div className="text-center text-gray-600 mb-4 text-sm sm:text-base">Запись: {recordingTime.toFixed(1)} сек.</div>}
+          {recordingTime > 0 && <div className="text-center text-gray-600 dark:text-gray-400 mb-4 text-sm sm:text-base">Запись: {recordingTime.toFixed(1)} сек.</div>}
+
+          {/* Распознанный текст */}
+          {userAudio && typeof userAudio === 'string' && (
+            <div className="mb-4 p-4 bg-blue-50 dark:bg-blue-900/30 rounded-lg">
+              <p className="text-sm text-gray-600 dark:text-gray-400 mb-1">Вы сказали:</p>
+              <p className="text-lg font-medium text-gray-900 dark:text-white">{userAudio}</p>
+            </div>
+          )}
 
           {/* Score Feedback */}
           <AnimatePresence>
             {showFeedback && (
-              <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="bg-white rounded-xl sm:rounded-2xl p-4 sm:p-6 border-2 text-center" style={{ borderColor: score >= 8 ? '#22c55e' : score >= 6 ? '#f59e0b' : '#ef4444' }}>
+              <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="bg-white dark:bg-gray-800 rounded-xl sm:rounded-2xl p-4 sm:p-6 border-2 text-center" style={{ borderColor: score >= 8 ? '#22c55e' : score >= 6 ? '#f59e0b' : '#ef4444' }}>
                 <div className="flex flex-col sm:flex-row items-center justify-center gap-3 mb-4">
                   <div className={`text-5xl sm:text-6xl ${score >= 8 ? 'text-green-500' : score >= 6 ? 'text-yellow-500' : 'text-red-500'}`}>
                     {score >= 8 ? '🏆' : score >= 6 ? '👍' : '🔄'}
@@ -281,7 +426,7 @@ export default function PlayPage({
                     <span className="text-3xl sm:text-4xl font-bold block" style={{ color: score >= 8 ? '#22c55e' : score >= 6 ? '#f59e0b' : '#ef4444' }}>
                       {score}/10
                     </span>
-                    <span className="text-gray-600 text-xs sm:text-sm block mt-1">{feedbackMessage}</span>
+                    <span className="text-gray-600 dark:text-gray-400 text-xs sm:text-sm block mt-1">{feedbackMessage}</span>
                   </div>
                 </div>
               </motion.div>
