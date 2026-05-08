@@ -218,7 +218,7 @@ function App() {
         audioUrl={audioUrl}
         userAudio={userAudio}
         setUserAudio={setUserAudio}
-        setIsRecording={setIsRecording}
+        setIsRecordingParent={setIsRecording}
         onChangeTheme={() => setCurrentTab('themes')}
       />
       case 'themes': return <Themes themes={THEMES_DATA} onPlay={handlePlayTheme} unlockedThemes={user.unlockedThemes} />
