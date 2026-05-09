@@ -14,7 +14,7 @@ const LEVELS = [
 const LANGUAGES = [
   { id: 'ru', label: 'Русский', flag: '/flags/russia.webp' },
   { id: 'en', label: 'Английский', flag: '/flags/uk.webp' },
-  { id: 'sah', label: 'Якутский', flag: '/flags/yakutia.png' },
+  { id: 'zh', label: 'Китайский', flag: '/flags/china.svg' },
 ]
 
 // Темы для выбора
@@ -52,6 +52,25 @@ export default function PlayPage({
   const [currentTheme, setCurrentTheme] = useState(theme || THEMES_LIST[0])
   const [currentContent, setCurrentContent] = useState(null)
   const [currentIndex, setCurrentIndex] = useState(0)
+  const [dialogLineIndex, setDialogLineIndex] = useState(0)
+  const [dialogLineScores, setDialogLineScores] = useState({})
+  const [voices, setVoices] = useState([])
+  const [selectedVoiceURI, setSelectedVoiceURI] = useState('')
+
+  useEffect(() => {
+    const loadVoices = () => {
+      setVoices(window.speechSynthesis.getVoices())
+    }
+    loadVoices()
+    if (window.speechSynthesis.onvoiceschanged !== undefined) {
+      window.speechSynthesis.onvoiceschanged = loadVoices
+    }
+  }, [])
+
+  // Сбрасываем выбранный голос при смене языка
+  useEffect(() => {
+    setSelectedVoiceURI('')
+  }, [selectedLanguage])
 
   const recognitionRef = useRef(null)
   const audioRef = useRef(null)
@@ -70,7 +89,8 @@ export default function PlayPage({
       if (themeData && themeData[selectedDifficulty]) {
         const content = themeData[selectedDifficulty][selectedLanguage]
         setCurrentContent(content)
-        
+        setDialogLineIndex(0)
+        setDialogLineScores({})
         const progressKey = `${currentTheme.id}_${selectedDifficulty}_lang_${selectedLanguage}`
         const savedProgress = userProgress?.[progressKey]
         const lastIdx = savedProgress?.lastIndex || 0
@@ -81,6 +101,10 @@ export default function PlayPage({
 
   const handleIndexChange = (newIndex) => {
     setCurrentIndex(newIndex)
+    setDialogLineIndex(0)
+    setDialogLineScores({})
+    setShowFeedback(false)
+    setUserAudio(null)
     if (onSaveProgress) {
       onSaveProgress(currentTheme.id, selectedDifficulty, selectedLanguage, newIndex)
     }
@@ -89,19 +113,23 @@ export default function PlayPage({
   // Функция для воспроизведения текста через Web Speech API
   const speakText = (text) => {
     if ('speechSynthesis' in window) {
-      // Останавливаем предыдущее воспроизведение
       window.speechSynthesis.cancel()
       
       const utterance = new SpeechSynthesisUtterance(text)
       
-      // Устанавливаем язык в зависимости от выбранного
       const langMap = {
         'ru': 'ru-RU',
         'en': 'en-US',
-        'sah': 'ru-RU' // Для якутского используем русский голос
+        'zh': 'zh-CN'
       }
       utterance.lang = langMap[selectedLanguage] || 'ru-RU'
-      utterance.rate = 0.9 // Немного медленнее для лучшего понимания
+      
+      if (selectedVoiceURI) {
+        const voice = voices.find(v => v.voiceURI === selectedVoiceURI)
+        if (voice) utterance.voice = voice
+      }
+      
+      utterance.rate = 0.9 
       
       utterance.onstart = () => setIsPlaying(true)
       utterance.onend = () => setIsPlaying(false)
@@ -113,29 +141,20 @@ export default function PlayPage({
     }
   }
 
-  // Обновляем handleAudioPlay для воспроизведения текущего контента
+  // Воспроизведение текущего контента
   const handleAudioPlay = () => {
-    if (!currentContent || currentContent.length === 0) {
-      alert('Нет контента для воспроизведения')
-      return
-    }
-
+    if (!currentContent || currentContent.length === 0) return
     let textToSpeak = ''
-    
     if (selectedDifficulty === 'dialogues') {
-      // Для диалогов озвучиваем все реплики
       const dialogue = currentContent[currentIndex]
-      if (dialogue && dialogue.lines) {
-        textToSpeak = dialogue.lines.map(line => `${line.speaker}: ${line.text}`).join('. ')
+      if (dialogue?.lines) {
+        // Озвучиваем только текущую строку диалога
+        textToSpeak = dialogue.lines[dialogLineIndex]?.text || ''
       }
     } else {
-      // Для слов, фраз и предложений
       textToSpeak = currentContent[currentIndex]
     }
-
-    if (textToSpeak) {
-      speakText(textToSpeak)
-    }
+    if (textToSpeak) speakText(textToSpeak)
   }
 
   // Simulated AI scoring
@@ -157,7 +176,7 @@ export default function PlayPage({
     const langMap = {
       'ru': 'ru-RU',
       'en': 'en-US',
-      'sah': 'ru-RU' // Для якутского используем русский
+      'zh': 'zh-CN' // Для китайского используем китайский
     }
     recognition.lang = langMap[selectedLanguage] || 'ru-RU'
     recognition.continuous = false
@@ -180,27 +199,24 @@ export default function PlayPage({
       let referenceText = ''
       if (selectedDifficulty === 'dialogues') {
         const dialogue = currentContent[currentIndex]
-        if (dialogue && dialogue.lines) {
-          referenceText = dialogue.lines.map(line => line.text).join(' ')
-        }
+        referenceText = dialogue?.lines?.[dialogLineIndex]?.text || ''
       } else {
         referenceText = currentContent[currentIndex]
       }
 
-      // Простое сравнение текстов для оценки
       const similarity = calculateSimilarity(transcript, referenceText)
       const newScore = Math.round(similarity * 10)
       
       setTimeout(() => {
         onScore(newScore, currentTheme.id, selectedDifficulty, selectedLanguage, currentIndex)
         setShowFeedback(true)
+        if (newScore <= 5) setFeedbackMessage(t('score0'))
+        else if (newScore <= 7) setFeedbackMessage(t('score6'))
+        else setFeedbackMessage(t('score8'))
 
-        if (newScore <= 5) {
-          setFeedbackMessage(t('score0'))
-        } else if (newScore <= 7) {
-          setFeedbackMessage(t('score6'))
-        } else {
-          setFeedbackMessage(t('score8'))
+        // Сохраняем оценку текущей строки диалога
+        if (selectedDifficulty === 'dialogues') {
+          setDialogLineScores(prev => ({ ...prev, [dialogLineIndex]: newScore }))
         }
       }, 500)
     }
@@ -284,7 +300,7 @@ export default function PlayPage({
       {/* Language Selection */}
       <div className="mb-6 sm:mb-8">
         <h2 className="text-xl sm:text-2xl font-bold mb-3 sm:mb-4 text-gray-800 dark:text-white">{t('selectLanguage')}</h2>
-        <div className="flex flex-wrap gap-2 sm:gap-3">
+        <div className="grid grid-cols-3 sm:flex sm:flex-wrap gap-2 sm:gap-3">
           {LANGUAGES.map(lang => (
             <button
               key={lang.id}
@@ -292,17 +308,64 @@ export default function PlayPage({
                 onSelectLanguage(lang.id)
                 setShowFeedback(false)
               }}
-              className={`flex items-center gap-2 px-4 sm:px-5 py-2 sm:py-3 rounded-lg sm:rounded-xl font-medium transition-all text-sm sm:text-base ${
+              className={`flex flex-col sm:flex-row items-center justify-center gap-1.5 sm:gap-2 p-2 sm:px-5 sm:py-3 rounded-xl font-medium transition-all duration-300 text-[11px] sm:text-base leading-tight ${
                 selectedLanguage === lang.id
                   ? 'bg-blue-600 text-white shadow-lg transform scale-105'
-                  : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-blue-50 dark:hover:bg-gray-700 border-2 border-transparent hover:border-blue-200 dark:hover:border-blue-500'
+                  : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-blue-50 dark:hover:bg-gray-700 border-2 border-transparent hover:border-blue-200 dark:hover:border-blue-500 hover:shadow-md'
               }`}
             >
-              <img src={lang.flag} alt={lang.label} className="w-6 h-6 sm:w-8 sm:h-8 object-cover rounded" />
-              <span>{lang.label}</span>
+              <img src={lang.flag} alt={lang.label} className="w-7 h-7 sm:w-8 sm:h-8 object-cover rounded shadow-sm" />
+              <span className="text-center truncate w-full">{lang.label}</span>
             </button>
           ))}
         </div>
+
+        {voices.filter(v => v.lang.toLowerCase().includes(selectedLanguage)).length > 0 && (
+          <div className="mt-6 pt-6 border-t border-gray-100 dark:border-gray-800">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
+              <div className="flex items-center gap-2 text-gray-500 dark:text-gray-400">
+                <svg className="w-5 h-5 text-blue-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z" />
+                </svg>
+                <span className="text-sm font-semibold tracking-wide uppercase text-gray-500 dark:text-gray-400">
+                  Голос диктора
+                </span>
+              </div>
+              
+              <div className="relative flex-1 w-full max-w-sm group">
+                <div className="absolute -inset-0.5 bg-gradient-to-r from-blue-400 to-indigo-500 rounded-xl blur opacity-20 group-hover:opacity-40 transition duration-300"></div>
+                <div className="relative flex items-center bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 hover:border-blue-300 dark:hover:border-blue-500 transition-colors shadow-sm overflow-hidden">
+                  <div className="px-4 py-2 bg-gray-50 dark:bg-gray-900/50 border-r border-gray-200 dark:border-gray-700 flex items-center justify-center">
+                    <span className="text-lg">🗣️</span>
+                  </div>
+                  <select 
+                    value={selectedVoiceURI} 
+                    onChange={(e) => setSelectedVoiceURI(e.target.value)}
+                    className="appearance-none w-full bg-transparent px-4 py-2.5 text-sm font-medium text-gray-700 dark:text-gray-200 cursor-pointer outline-none focus:ring-0"
+                  >
+                    <option value="">✨ Автоматический голос</option>
+                    {voices.filter(v => v.lang.toLowerCase().includes(selectedLanguage)).map(v => {
+                      const isFemale = v.name.toLowerCase().includes('female') || v.name.toLowerCase().includes('girl') || v.name.toLowerCase().includes('zira') || v.name.toLowerCase().includes('haruka')
+                      const isMale = v.name.toLowerCase().includes('male') || v.name.toLowerCase().includes('boy') || v.name.toLowerCase().includes('david') || v.name.toLowerCase().includes('mark')
+                      const icon = isFemale ? '👩' : isMale ? '👨' : '🤖'
+                      const cleanName = v.name.replace(/Microsoft |Google |Apple /gi, '').trim()
+                      return (
+                        <option key={v.voiceURI} value={v.voiceURI}>
+                          {icon} {cleanName}
+                        </option>
+                      )
+                    })}
+                  </select>
+                  <div className="absolute right-3 pointer-events-none text-gray-400 group-hover:text-blue-500 transition-colors">
+                    <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 9l4-4 4 4m0 6l-4 4-4-4" />
+                    </svg>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Theme Selection */}
@@ -365,68 +428,146 @@ export default function PlayPage({
           return null
         })()}
 
-        <div className="p-6 sm:p-8 border-b border-gray-100 dark:border-gray-700">
-          <h2 className="text-lg sm:text-xl font-semibold text-gray-800 dark:text-white mb-4 sm:mb-6 flex items-center gap-2">
-            <Volume2 className="w-4 h-4 sm:w-5 sm:h-5 text-blue-600 dark:text-blue-400" />
-            {t('playAudio')}
-          </h2>
-          <div className="flex items-center gap-3 sm:gap-4">
-            <button onClick={handleAudioPlay} className="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-blue-600 flex items-center justify-center text-white shadow-lg hover:bg-blue-700 transition-all hover:scale-110 flex-shrink-0">
-              {isPlaying ? (
-                <div className="flex gap-1">
-                  <div className="w-1 h-4 sm:h-6 bg-white rounded-full animate-pulse" />
-                  <div className="w-1 h-6 sm:h-8 bg-white rounded-full animate-pulse delay-75" />
-                  <div className="w-1 h-4 sm:h-6 bg-white rounded-full animate-pulse delay-150" />
-                </div>
-              ) : (
-                <PlayIcon />
-              )}
-            </button>
-            <div className="flex-1">
-              {currentContent && currentContent.length > 0 ? (
-                selectedDifficulty === 'dialogues' ? (
-                  <div className="space-y-2">
-                    {currentContent[currentIndex]?.lines?.map((line, idx) => (
-                      <div key={idx} className="text-gray-800 dark:text-gray-200">
-                        <span className="font-semibold">{line.speaker}:</span> {line.text}
+        <div className="p-4 sm:p-8 border-b border-gray-100 dark:border-gray-700">
+          {selectedDifficulty === 'dialogues' && currentContent?.length > 0 ? (
+            // ===== ДИАЛОГ: пошаговый режим =====
+            <div>
+              <div className="flex items-center justify-between mb-4">
+                <h2 className="text-lg sm:text-xl font-semibold text-gray-800 dark:text-white flex items-center gap-2">
+                  <Volume2 className="w-4 h-4 sm:w-5 sm:h-5 text-blue-600 dark:text-blue-400" />
+                  Диалог
+                </h2>
+              </div>
+
+              {/* Все строки диалога */}
+              <div className="space-y-2 mb-4">
+                {currentContent[currentIndex]?.lines?.map((line, idx) => {
+                  const isCurrentLine = idx === dialogLineIndex
+                  const isDone = idx < dialogLineIndex
+                  const lineScore = dialogLineScores[idx]
+                  return (
+                    <div key={idx} className={`p-3 rounded-xl border-2 transition-all ${
+                      isCurrentLine
+                        ? 'bg-blue-50 dark:bg-blue-900/40 border-blue-400 dark:border-blue-500 shadow-sm'
+                        : isDone
+                          ? 'bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800 opacity-80'
+                          : 'bg-gray-50 dark:bg-gray-800/60 border-transparent opacity-50'
+                    }`}>
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <span className="font-semibold text-sm text-gray-900 dark:text-white">{line.speaker}</span>
+                          {isCurrentLine && (
+                            <span className="text-[10px] px-2 py-0.5 bg-blue-600 text-white rounded-full font-bold uppercase tracking-wider animate-pulse">
+                              Сейчас
+                            </span>
+                          )}
+                          {isDone && (
+                            <span className="text-[10px] px-2 py-0.5 bg-green-500 text-white rounded-full font-bold">
+                              ✓
+                            </span>
+                          )}
+                        </div>
+                        {isDone && lineScore !== undefined && (
+                          <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${
+                            lineScore >= 8 ? 'bg-green-100 text-green-700' : lineScore >= 6 ? 'bg-yellow-100 text-yellow-700' : 'bg-red-100 text-red-700'
+                          }`}>{lineScore}/10</span>
+                        )}
                       </div>
-                    )) || <span className="text-gray-600 dark:text-gray-300">Нет данных</span>}
-                  </div>
-                ) : (
-                  <span className="text-gray-800 dark:text-gray-200 text-lg sm:text-xl font-medium">
-                    {typeof currentContent[currentIndex] === 'string' 
-                      ? currentContent[currentIndex] 
-                      : 'Нет данных'}
-                  </span>
-                )
-              ) : (
-                <span className="text-gray-600 dark:text-gray-300 text-sm sm:text-base">
-                  {currentTheme?.title} — {LEVELS.find(l => l.id === selectedDifficulty)?.label}
-                </span>
-              )}
-            </div>
-            {currentContent && currentContent.length > 0 && (
-              <div className="flex gap-2">
+                      <p className={`text-sm sm:text-base mt-1 ${
+                        isCurrentLine ? 'text-blue-900 dark:text-blue-100 font-medium' :
+                        isDone ? 'text-gray-500 dark:text-gray-400' : 'text-gray-400 dark:text-gray-600'
+                      }`}>{line.text}</p>
+                      {/* Кнопка прослушать — только для текущей строки */}
+                      {isCurrentLine && (
+                        <button onClick={handleAudioPlay} className="mt-2 flex items-center gap-1.5 text-xs text-blue-600 dark:text-blue-400 hover:underline">
+                          {isPlaying ? (
+                            <span className="flex gap-0.5">
+                              <span className="w-0.5 h-3 bg-blue-500 rounded animate-pulse"/>
+                              <span className="w-0.5 h-4 bg-blue-500 rounded animate-pulse delay-75"/>
+                              <span className="w-0.5 h-3 bg-blue-500 rounded animate-pulse delay-150"/>
+                            </span>
+                          ) : (
+                            <Volume2 className="w-3.5 h-3.5" />
+                          )}
+                          Прослушать
+                        </button>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+
+              {/* Кнопка следующей строки после оценки */}
+              {showFeedback && selectedDifficulty === 'dialogues' && (() => {
+                const lines = currentContent[currentIndex]?.lines || []
+                const hasNext = dialogLineIndex < lines.length - 1
+                return hasNext ? (
+                  <button
+                    onClick={() => { setDialogLineIndex(i => i + 1); setShowFeedback(false); setUserAudio(null) }}
+                    className="w-full py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-semibold transition-colors mb-3"
+                  >
+                    Следующая реплика →
+                  </button>
+                ) : null
+              })()}
+
+              {/* Навигация по диалогам — снизу */}
+              <div className="flex items-center justify-center gap-3 pt-2 border-t border-gray-100 dark:border-gray-700">
                 <button
                   onClick={() => handleIndexChange(Math.max(0, currentIndex - 1))}
                   disabled={currentIndex === 0}
-                  className="px-3 py-1 bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-lg text-sm disabled:opacity-50"
-                >
-                  ←
-                </button>
-                <span className="text-gray-600 dark:text-gray-400 text-sm self-center">
+                  className="px-4 py-2 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-xl text-sm font-medium disabled:opacity-40 hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors"
+                >← Назад</button>
+                <span className="text-gray-500 dark:text-gray-400 text-sm font-medium">
                   {currentIndex + 1} / {currentContent.length}
                 </span>
                 <button
                   onClick={() => handleIndexChange(Math.min(currentContent.length - 1, currentIndex + 1))}
                   disabled={currentIndex === currentContent.length - 1}
-                  className="px-3 py-1 bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-lg text-sm disabled:opacity-50"
-                >
-                  →
-                </button>
+                  className="px-4 py-2 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-xl text-sm font-medium disabled:opacity-40 hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors"
+                >Вперёд →</button>
               </div>
-            )}
-          </div>
+            </div>
+          ) : (
+            // ===== ОБЫЧНЫЙ РЕЖИМ (слова / фразы / предложения) =====
+            <div>
+              <h2 className="text-lg sm:text-xl font-semibold text-gray-800 dark:text-white mb-4 sm:mb-6 flex items-center gap-2">
+                <Volume2 className="w-4 h-4 sm:w-5 sm:h-5 text-blue-600 dark:text-blue-400" />
+                {t('playAudio')}
+              </h2>
+              <div className="flex items-center gap-3 sm:gap-4">
+                <button onClick={handleAudioPlay} className="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-blue-600 flex items-center justify-center text-white shadow-lg hover:bg-blue-700 transition-all hover:scale-110 flex-shrink-0">
+                  {isPlaying ? (
+                    <div className="flex gap-1">
+                      <div className="w-1 h-4 sm:h-6 bg-white rounded-full animate-pulse" />
+                      <div className="w-1 h-6 sm:h-8 bg-white rounded-full animate-pulse delay-75" />
+                      <div className="w-1 h-4 sm:h-6 bg-white rounded-full animate-pulse delay-150" />
+                    </div>
+                  ) : (
+                    <PlayIcon />
+                  )}
+                </button>
+                <div className="flex-1">
+                  {currentContent && currentContent.length > 0 ? (
+                    <span className="text-gray-800 dark:text-gray-200 text-lg sm:text-xl font-medium">
+                      {typeof currentContent[currentIndex] === 'string' ? currentContent[currentIndex] : 'Нет данных'}
+                    </span>
+                  ) : (
+                    <span className="text-gray-600 dark:text-gray-300 text-sm sm:text-base">
+                      {currentTheme?.title} — {LEVELS.find(l => l.id === selectedDifficulty)?.label}
+                    </span>
+                  )}
+                </div>
+                {currentContent && currentContent.length > 0 && (
+                  <div className="flex gap-2">
+                    <button onClick={() => handleIndexChange(Math.max(0, currentIndex - 1))} disabled={currentIndex === 0} className="px-3 py-1 bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-lg text-sm disabled:opacity-50">←</button>
+                    <span className="text-gray-600 dark:text-gray-400 text-sm self-center">{currentIndex + 1} / {currentContent.length}</span>
+                    <button onClick={() => handleIndexChange(Math.min(currentContent.length - 1, currentIndex + 1))} disabled={currentIndex === currentContent.length - 1} className="px-3 py-1 bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-lg text-sm disabled:opacity-50">→</button>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Recording Section */}

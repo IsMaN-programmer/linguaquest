@@ -50,7 +50,7 @@ const initializeDB = async () => {
         id SERIAL PRIMARY KEY,
         title_ru VARCHAR(255) NOT NULL,
         title_en VARCHAR(255) NOT NULL,
-        title_sah VARCHAR(255) NOT NULL,
+        title_zh VARCHAR(255) NOT NULL,
         icon VARCHAR(10) NOT NULL,
         description_ru TEXT,
         description_en TEXT,

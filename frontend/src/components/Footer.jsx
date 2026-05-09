@@ -7,7 +7,7 @@ export default function Footer({ links }) {
         <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
           <div>
             <h3 className="text-xl font-bold mb-4">LinguaQuest</h3>
-            <p className="text-gray-400">ИИ-тренажёр для тренировки разговорной речи на русском, английском и якутском языках.</p>
+            <p className="text-gray-400">ИИ-тренажёр для тренировки разговорной речи на русском, английском и китайском языках.</p>
           </div>
           <div>
             <h4 className="font-semibold mb-4">Меню</h4>

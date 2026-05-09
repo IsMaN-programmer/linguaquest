@@ -240,7 +240,7 @@ export default function ProfileMenu({ user, onLogout, onUpdateUser }) {
                   >
                     <option value="ru">Русский 🇷🇺</option>
                     <option value="en">English 🇬🇧</option>
-                    <option value="sah">Якутский 🏴</option>
+                    <option value="zh">Китайский 🇨🇳</option>
                   </select>
                 </div>
 

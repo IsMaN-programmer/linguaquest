@@ -13,7 +13,7 @@ export default function Themes({ themes, onPlay, unlockedThemes = [], userProgre
     let completedItems = 0;
     
     ['words', 'phrases', 'sentences', 'dialogues'].forEach(diff => {
-      ['ru', 'en', 'sah'].forEach(lang => {
+      ['ru', 'en', 'zh'].forEach(lang => {
         const items = themesContent[themeId]?.[diff]?.[lang];
         if (items) {
           totalItems += items.length;

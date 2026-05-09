@@ -255,7 +255,7 @@ function App() {
     switch (currentTab) {
       case 'home': return <Home onPlay={() => setCurrentTab('play')} />
       case 'play': return <PlayPage
-        languages={['ru', 'en', 'sah']}
+        languages={['ru', 'en', 'zh']}
         selectedLanguage={selectedLanguage}
         onSelectLanguage={setSelectedLanguage}
         selectedDifficulty={selectedDifficulty}
@@ -377,7 +377,7 @@ function App() {
               <ul className="space-y-2 text-gray-600 text-sm">
                 <li>Русский 🇷🇺</li>
                 <li>Английский 🇬🇧</li>
-                <li>Якутский 🇸ах</li>
+                <li>Китайский 🇨🇳</li>
               </ul>
             </div>
             <div>
