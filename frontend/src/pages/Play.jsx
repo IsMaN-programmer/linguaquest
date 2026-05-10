@@ -151,7 +151,11 @@ export default function PlayPage({
     }
   }
 
-  // Сопоставление id языка → BCP-47 код (используем модульный LANG_CODE_MAP)
+  // Ref для selectedVoiceURI — чтобы setTimeout всегда видел актуальное значение
+  const selectedVoiceRef = useRef(selectedVoiceURI)
+  useEffect(() => {
+    selectedVoiceRef.current = selectedVoiceURI
+  }, [selectedVoiceURI])
 
   // Функция для воспроизведения текста через Web Speech API
   const speakText = (text) => {
@@ -162,15 +166,25 @@ export default function PlayPage({
 
     window.speechSynthesis.cancel()
 
-    // Chrome-баг: после cancel() нужна пауза, иначе speak() игнорирует выбранный голос
+    // Задержка после cancel() — на мобильных браузерах нужно больше времени
     setTimeout(() => {
       const utterance = new SpeechSynthesisUtterance(text)
-      utterance.lang = LANG_CODE_MAP[selectedLanguage] || 'ru-RU'
-
-      if (selectedVoiceURI) {
+      
+      // Читаем актуальное значение из ref (не из замыкания)
+      const voiceURI = selectedVoiceRef.current
+      
+      if (voiceURI) {
         const allVoices = window.speechSynthesis.getVoices()
-        const voice = allVoices.find(v => v.voiceURI === selectedVoiceURI)
-        if (voice) utterance.voice = voice
+        const voice = allVoices.find(v => v.voiceURI === voiceURI)
+        if (voice) {
+          // ВАЖНО: voice нужно установить ПЕРВЫМ, и lang взять из самого голоса
+          utterance.voice = voice
+          utterance.lang = voice.lang
+        } else {
+          utterance.lang = LANG_CODE_MAP[selectedLanguage] || 'ru-RU'
+        }
+      } else {
+        utterance.lang = LANG_CODE_MAP[selectedLanguage] || 'ru-RU'
       }
 
       utterance.rate = 0.9
@@ -179,7 +193,7 @@ export default function PlayPage({
       utterance.onerror = () => setIsPlaying(false)
 
       window.speechSynthesis.speak(utterance)
-    }, 50)
+    }, 100)
   }
 
   // Воспроизведение текущего контента
