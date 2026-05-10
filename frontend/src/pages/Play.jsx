@@ -75,12 +75,32 @@ export default function PlayPage({
   useEffect(() => {
     const loadVoices = () => {
       const raw = window.speechSynthesis.getVoices()
-      // Дедупликация по voiceURI — браузер иногда возвращает повторы
-      const unique = Array.from(new Map(raw.map(v => [v.voiceURI, v])).values())
-      setVoices(unique)
+      if (raw.length > 0) {
+        // Дедупликация по voiceURI
+        const unique = Array.from(new Map(raw.map(v => [v.voiceURI, v])).values())
+        setVoices(unique)
+      }
     }
+
     loadVoices()
     window.speechSynthesis.onvoiceschanged = loadVoices
+
+    // Мобильные браузеры: голоса могут загрузиться с задержкой, повторяем попытку
+    let retries = 0
+    const maxRetries = 15 // 15 x 200ms = 3 сек
+    const retryInterval = setInterval(() => {
+      retries++
+      const raw = window.speechSynthesis.getVoices()
+      if (raw.length > 0) {
+        const unique = Array.from(new Map(raw.map(v => [v.voiceURI, v])).values())
+        setVoices(unique)
+        clearInterval(retryInterval)
+      } else if (retries >= maxRetries) {
+        clearInterval(retryInterval)
+      }
+    }, 200)
+
+    return () => clearInterval(retryInterval)
   }, [])
 
   // Сбрасываем выбранный голос при смене языка
@@ -338,7 +358,8 @@ export default function PlayPage({
 
         {(() => {
           const filteredVoices = filterVoicesByLang(voices, selectedLanguage)
-          if (filteredVoices.length === 0) return null
+          // Всегда показываем блок выбора голоса (даже если голоса ещё загружаются)
+          const isLoading = voices.length === 0
           return (
             <div className="mt-6 pt-6 border-t border-gray-100 dark:border-gray-800">
               <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
@@ -362,7 +383,7 @@ export default function PlayPage({
                       onChange={(e) => setSelectedVoiceURI(e.target.value)}
                       className="appearance-none w-full bg-transparent px-4 py-2.5 text-sm font-medium text-gray-700 dark:text-gray-200 cursor-pointer outline-none focus:ring-0"
                     >
-                      <option value="">✨ Автоматический голос</option>
+                      <option value="">{isLoading ? '⏳ Загрузка голосов...' : '✨ Автоматический голос'}</option>
                       {filteredVoices.map(v => {
                         const isFemale = v.name.toLowerCase().includes('female') || v.name.toLowerCase().includes('girl') || v.name.toLowerCase().includes('zira') || v.name.toLowerCase().includes('haruka')
                         const isMale = v.name.toLowerCase().includes('male') || v.name.toLowerCase().includes('boy') || v.name.toLowerCase().includes('david') || v.name.toLowerCase().includes('mark')
