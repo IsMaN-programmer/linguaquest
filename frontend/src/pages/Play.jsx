@@ -33,12 +33,17 @@ const LANG_CODE_MAP = {
   'zh': 'zh-CN',
 }
 
-// Строгий фильтр голосов по языку (сравниваем только префикс: 'zh', 'en', 'ru')
+// Извлечь языковой префикс из BCP-47 кода (обрабатывает en-US, en_US, en, и т.д.)
+const getLangPrefix = (langCode) => {
+  return (langCode || '').toLowerCase().split(/[-_]/)[0]
+}
+
+// Фильтр голосов по языку с фолбэком на все голоса
 const filterVoicesByLang = (allVoices, langId) => {
-  const prefix = (LANG_CODE_MAP[langId] || langId).toLowerCase().split('-')[0]
-  const filtered = allVoices.filter(v => v.lang.toLowerCase().split('-')[0] === prefix)
-  // Если браузер вернул голоса с нестандартными кодами — показываем все
-  return filtered.length > 0 ? filtered : []
+  const prefix = getLangPrefix(LANG_CODE_MAP[langId] || langId)
+  const filtered = allVoices.filter(v => getLangPrefix(v.lang) === prefix)
+  // Если фильтр ничего не нашёл — показываем все голоса как фолбэк
+  return filtered.length > 0 ? filtered : allVoices
 }
 
 export default function PlayPage({
