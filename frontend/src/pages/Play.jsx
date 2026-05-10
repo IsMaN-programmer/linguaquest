@@ -59,12 +59,13 @@ export default function PlayPage({
 
   useEffect(() => {
     const loadVoices = () => {
-      setVoices(window.speechSynthesis.getVoices())
+      const raw = window.speechSynthesis.getVoices()
+      // Дедупликация по voiceURI — браузер иногда возвращает повторы
+      const unique = Array.from(new Map(raw.map(v => [v.voiceURI, v])).values())
+      setVoices(unique)
     }
     loadVoices()
-    if (window.speechSynthesis.onvoiceschanged !== undefined) {
-      window.speechSynthesis.onvoiceschanged = loadVoices
-    }
+    window.speechSynthesis.onvoiceschanged = loadVoices
   }, [])
 
   // Сбрасываем выбранный голос при смене языка
@@ -117,38 +118,39 @@ export default function PlayPage({
     'zh': 'zh-CN',
   }
 
-  // Фильтрация голосов по выбранному языку
-  const getVoicesForLang = (langId) => {
-    const code = langCodeMap[langId] || langId
-    return window.speechSynthesis.getVoices().filter(v =>
-      v.lang.toLowerCase().startsWith(code.toLowerCase().split('-')[0])
-    )
+  // Строгий фильтр голосов по языку: сравниваем только первую часть BCP-47 ('zh', 'en', 'ru')
+  const filterVoicesByLang = (allVoices, langId) => {
+    const prefix = (langCodeMap[langId] || langId).toLowerCase().split('-')[0]
+    return allVoices.filter(v => v.lang.toLowerCase().split('-')[0] === prefix)
   }
 
   // Функция для воспроизведения текста через Web Speech API
   const speakText = (text) => {
-    if ('speechSynthesis' in window) {
-      window.speechSynthesis.cancel()
-      
+    if (!('speechSynthesis' in window)) {
+      alert('Ваш браузер не поддерживает синтез речи')
+      return
+    }
+
+    window.speechSynthesis.cancel()
+
+    // Chrome-баг: после cancel() нужна пауза, иначе speak() игнорирует выбранный голос
+    setTimeout(() => {
       const utterance = new SpeechSynthesisUtterance(text)
       utterance.lang = langCodeMap[selectedLanguage] || 'ru-RU'
-      
-      // Загружаем актуальный список голосов в момент вызова
-      const allVoices = window.speechSynthesis.getVoices()
+
       if (selectedVoiceURI) {
+        const allVoices = window.speechSynthesis.getVoices()
         const voice = allVoices.find(v => v.voiceURI === selectedVoiceURI)
         if (voice) utterance.voice = voice
       }
-      
+
       utterance.rate = 0.9
       utterance.onstart = () => setIsPlaying(true)
       utterance.onend = () => setIsPlaying(false)
       utterance.onerror = () => setIsPlaying(false)
-      
+
       window.speechSynthesis.speak(utterance)
-    } else {
-      alert('Ваш браузер не поддерживает синтез речи')
-    }
+    }, 50)
   }
 
   // Воспроизведение текущего контента
@@ -331,9 +333,7 @@ export default function PlayPage({
         </div>
 
         {(() => {
-          const filteredVoices = voices.filter(v =>
-            v.lang.toLowerCase().startsWith((langCodeMap[selectedLanguage] || selectedLanguage).toLowerCase().split('-')[0])
-          )
+          const filteredVoices = filterVoicesByLang(voices, selectedLanguage)
           if (filteredVoices.length === 0) return null
           return (
             <div className="mt-6 pt-6 border-t border-gray-100 dark:border-gray-800">
