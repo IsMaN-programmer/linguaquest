@@ -38,12 +38,58 @@ const getLangPrefix = (langCode) => {
   return (langCode || '').toLowerCase().split(/[-_]/)[0]
 }
 
-// Фильтр голосов по языку с фолбэком на все голоса
+// Известные женские имена голосов (Microsoft, Google, Apple)
+const FEMALE_NAMES = [
+  // Русские
+  'irina', 'milena', 'maria', 'ирина', 'милена', 'мария', 'svetlana', 'светлана', 'dariya', 'дария',
+  // Английские
+  'zira', 'jenny', 'aria', 'sara', 'susan', 'linda', 'catherine', 'hazel',
+  'samantha', 'karen', 'moira', 'tessa', 'fiona', 'victoria', 'kate', 'serena',
+  'emily', 'salli', 'joanna', 'kendra', 'kimberly', 'ivy', 'ruth', 'danielle',
+  // Китайские
+  'huihui', 'yaoyao', 'kangkang', 'xiaoxiao', 'xiaoyi', 'xiaochen', 'xiaomo',
+  'xiaoxuan', 'xiaorui', 'xiaohan', 'xiaoqiu', 'xiaomeng', 'xiaoshuang',
+  'lili', 'tingting', 'meijia', 'sin-ji', 'sinji',
+  // Общие ключевые слова
+  'female', 'girl', 'woman',
+]
+
+// Известные мужские имена голосов
+const MALE_NAMES = [
+  // Русские
+  'pavel', 'dmitri', 'dmitry', 'павел', 'дмитрий', 'filipp', 'филипп',
+  // Английские
+  'david', 'mark', 'james', 'john', 'richard', 'george', 'daniel', 'alex',
+  'guy', 'eric', 'fred', 'brian', 'sean', 'ryan', 'matthew', 'stephen',
+  'tom', 'rishi', 'aaron', 'christopher', 'gregory', 'steffan',
+  // Китайские
+  'yunxi', 'yunyang', 'yunjian', 'yunze', 'yundeng', 'yunfeng', 'yunhao',
+  // Общие ключевые слова
+  'male', 'boy', 'man',
+]
+
+// Определить пол голоса по имени
+const getVoiceGender = (voiceName) => {
+  const lower = voiceName.toLowerCase()
+  if (FEMALE_NAMES.some(n => lower.includes(n))) return 'female'
+  if (MALE_NAMES.some(n => lower.includes(n))) return 'male'
+  return 'unknown'
+}
+
+// Фильтр голосов по языку с дедупликацией и фолбэком
 const filterVoicesByLang = (allVoices, langId) => {
   const prefix = getLangPrefix(LANG_CODE_MAP[langId] || langId)
-  const filtered = allVoices.filter(v => getLangPrefix(v.lang) === prefix)
-  // Если фильтр ничего не нашёл — показываем все голоса как фолбэк
-  return filtered.length > 0 ? filtered : allVoices
+  let filtered = allVoices.filter(v => getLangPrefix(v.lang) === prefix)
+  if (filtered.length === 0) filtered = allVoices
+  
+  // Дедупликация по очищенному имени (убираем одинаковые голоса)
+  const seen = new Set()
+  return filtered.filter(v => {
+    const key = v.name.replace(/Microsoft |Google |Apple /gi, '').trim().toLowerCase()
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
 }
 
 export default function PlayPage({
@@ -406,9 +452,8 @@ export default function PlayPage({
                     >
                       <option value="">{isLoading ? '⏳ Загрузка голосов...' : '✨ Автоматический голос'}</option>
                       {filteredVoices.map(v => {
-                        const isFemale = v.name.toLowerCase().includes('female') || v.name.toLowerCase().includes('girl') || v.name.toLowerCase().includes('zira') || v.name.toLowerCase().includes('haruka')
-                        const isMale = v.name.toLowerCase().includes('male') || v.name.toLowerCase().includes('boy') || v.name.toLowerCase().includes('david') || v.name.toLowerCase().includes('mark')
-                        const icon = isFemale ? '👩' : isMale ? '👨' : '🤖'
+                        const gender = getVoiceGender(v.name)
+                        const icon = gender === 'female' ? '👩' : gender === 'male' ? '👨' : '🎤'
                         const cleanName = v.name.replace(/Microsoft |Google |Apple /gi, '').trim()
                         return (
                           <option key={v.name} value={v.name}>
