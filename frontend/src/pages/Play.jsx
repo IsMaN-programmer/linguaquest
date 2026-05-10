@@ -75,7 +75,8 @@ export default function PlayPage({
   const [dialogLineIndex, setDialogLineIndex] = useState(0)
   const [dialogLineScores, setDialogLineScores] = useState({})
   const [voices, setVoices] = useState([])
-  const [selectedVoiceURI, setSelectedVoiceURI] = useState('')
+  const [selectedVoiceName, setSelectedVoiceName] = useState('')
+  const selectedVoiceNameRef = useRef('')
 
   useEffect(() => {
     const loadVoices = () => {
@@ -110,7 +111,8 @@ export default function PlayPage({
 
   // Сбрасываем выбранный голос при смене языка
   useEffect(() => {
-    setSelectedVoiceURI('')
+    setSelectedVoiceName('')
+    selectedVoiceNameRef.current = ''
   }, [selectedLanguage])
 
   const recognitionRef = useRef(null)
@@ -151,12 +153,6 @@ export default function PlayPage({
     }
   }
 
-  // Ref для selectedVoiceURI — чтобы setTimeout всегда видел актуальное значение
-  const selectedVoiceRef = useRef(selectedVoiceURI)
-  useEffect(() => {
-    selectedVoiceRef.current = selectedVoiceURI
-  }, [selectedVoiceURI])
-
   // Функция для воспроизведения текста через Web Speech API
   const speakText = (text) => {
     if (!('speechSynthesis' in window)) {
@@ -166,18 +162,20 @@ export default function PlayPage({
 
     window.speechSynthesis.cancel()
 
-    // Задержка после cancel() — на мобильных браузерах нужно больше времени
+    // Задержка после cancel() — мобильным браузерам нужно время
     setTimeout(() => {
       const utterance = new SpeechSynthesisUtterance(text)
       
-      // Читаем актуальное значение из ref (не из замыкания)
-      const voiceURI = selectedVoiceRef.current
+      // Читаем актуальное имя голоса из ref
+      const voiceName = selectedVoiceNameRef.current
       
-      if (voiceURI) {
+      if (voiceName) {
         const allVoices = window.speechSynthesis.getVoices()
-        const voice = allVoices.find(v => v.voiceURI === voiceURI)
+        // Ищем по name (основной) и по voiceURI (запасной)
+        const voice = allVoices.find(v => v.name === voiceName) ||
+                      allVoices.find(v => v.voiceURI === voiceName)
         if (voice) {
-          // ВАЖНО: voice нужно установить ПЕРВЫМ, и lang взять из самого голоса
+          // voice ПЕРВЫМ, lang из самого голоса
           utterance.voice = voice
           utterance.lang = voice.lang
         } else {
@@ -398,8 +396,12 @@ export default function PlayPage({
                       <span className="text-lg">🗣️</span>
                     </div>
                     <select
-                      value={selectedVoiceURI}
-                      onChange={(e) => setSelectedVoiceURI(e.target.value)}
+                      value={selectedVoiceName}
+                      onChange={(e) => {
+                        const name = e.target.value
+                        setSelectedVoiceName(name)
+                        selectedVoiceNameRef.current = name
+                      }}
                       className="appearance-none w-full bg-transparent px-4 py-2.5 text-sm font-medium text-gray-700 dark:text-gray-200 cursor-pointer outline-none focus:ring-0"
                     >
                       <option value="">{isLoading ? '⏳ Загрузка голосов...' : '✨ Автоматический голос'}</option>
@@ -409,7 +411,7 @@ export default function PlayPage({
                         const icon = isFemale ? '👩' : isMale ? '👨' : '🤖'
                         const cleanName = v.name.replace(/Microsoft |Google |Apple /gi, '').trim()
                         return (
-                          <option key={v.voiceURI} value={v.voiceURI}>
+                          <option key={v.name} value={v.name}>
                             {icon} {cleanName}
                           </option>
                         )
