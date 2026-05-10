@@ -47,7 +47,7 @@ const FEMALE_NAMES = [
   'samantha', 'karen', 'moira', 'tessa', 'fiona', 'victoria', 'kate', 'serena',
   'emily', 'salli', 'joanna', 'kendra', 'kimberly', 'ivy', 'ruth', 'danielle',
   // Китайские
-  'huihui', 'yaoyao', 'kangkang', 'xiaoxiao', 'xiaoyi', 'xiaochen', 'xiaomo',
+  'huihui', 'yaoyao', 'xiaoxiao', 'xiaoyi', 'xiaochen', 'xiaomo',
   'xiaoxuan', 'xiaorui', 'xiaohan', 'xiaoqiu', 'xiaomeng', 'xiaoshuang',
   'lili', 'tingting', 'meijia', 'sin-ji', 'sinji',
   // Общие ключевые слова
@@ -63,7 +63,7 @@ const MALE_NAMES = [
   'guy', 'eric', 'fred', 'brian', 'sean', 'ryan', 'matthew', 'stephen',
   'tom', 'rishi', 'aaron', 'christopher', 'gregory', 'steffan',
   // Китайские
-  'yunxi', 'yunyang', 'yunjian', 'yunze', 'yundeng', 'yunfeng', 'yunhao',
+  'kangkang', 'yunxi', 'yunyang', 'yunjian', 'yunze', 'yundeng', 'yunfeng', 'yunhao',
   // Общие ключевые слова
   'male', 'boy', 'man',
 ]
@@ -71,8 +71,11 @@ const MALE_NAMES = [
 // Определить пол голоса по имени
 const getVoiceGender = (voiceName) => {
   const lower = voiceName.toLowerCase()
+  // Сначала проверяем по базе известных имён
   if (FEMALE_NAMES.some(n => lower.includes(n))) return 'female'
   if (MALE_NAMES.some(n => lower.includes(n))) return 'male'
+  // Google-голоса без имени (напр. "Google русский") — обычно женские
+  if (lower.startsWith('google ')) return 'female'
   return 'unknown'
 }
 
@@ -421,51 +424,53 @@ export default function PlayPage({
 
         {(() => {
           const filteredVoices = filterVoicesByLang(voices, selectedLanguage)
-          // Всегда показываем блок выбора голоса (даже если голоса ещё загружаются)
           const isLoading = voices.length === 0
+          
           return (
             <div className="mt-6 pt-6 border-t border-gray-100 dark:border-gray-800">
-              <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
-                <div className="flex items-center gap-2 text-gray-500 dark:text-gray-400">
-                  <svg className="w-5 h-5 text-blue-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z" />
-                  </svg>
-                  <span className="text-sm font-semibold tracking-wide uppercase text-gray-500 dark:text-gray-400">
-                    Голос диктора
-                  </span>
-                </div>
+              <div className="flex flex-col gap-4">
+                <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
+                  <div className="flex items-center gap-2 text-gray-500 dark:text-gray-400">
+                    <svg className="w-5 h-5 text-blue-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z" />
+                    </svg>
+                    <span className="text-sm font-semibold tracking-wide uppercase text-gray-500 dark:text-gray-400">
+                      Голос диктора
+                    </span>
+                  </div>
 
-                <div className="relative flex-1 w-full max-w-sm group">
-                  <div className="absolute -inset-0.5 bg-gradient-to-r from-blue-400 to-indigo-500 rounded-xl blur opacity-20 group-hover:opacity-40 transition duration-300"></div>
-                  <div className="relative flex items-center bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 hover:border-blue-300 dark:hover:border-blue-500 transition-colors shadow-sm overflow-hidden">
-                    <div className="px-4 py-2 bg-gray-50 dark:bg-gray-900/50 border-r border-gray-200 dark:border-gray-700 flex items-center justify-center">
-                      <span className="text-lg">🗣️</span>
-                    </div>
-                    <select
-                      value={selectedVoiceName}
-                      onChange={(e) => {
-                        const name = e.target.value
-                        setSelectedVoiceName(name)
-                        selectedVoiceNameRef.current = name
-                      }}
-                      className="appearance-none w-full bg-transparent px-4 py-2.5 text-sm font-medium text-gray-700 dark:text-gray-200 cursor-pointer outline-none focus:ring-0"
-                    >
-                      <option value="">{isLoading ? '⏳ Загрузка голосов...' : '✨ Автоматический голос'}</option>
-                      {filteredVoices.map(v => {
-                        const gender = getVoiceGender(v.name)
-                        const icon = gender === 'female' ? '👩' : gender === 'male' ? '👨' : '🎤'
-                        const cleanName = v.name.replace(/Microsoft |Google |Apple /gi, '').trim()
-                        return (
-                          <option key={v.name} value={v.name}>
-                            {icon} {cleanName}
-                          </option>
-                        )
-                      })}
-                    </select>
-                    <div className="absolute right-3 pointer-events-none text-gray-400 group-hover:text-blue-500 transition-colors">
-                      <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 9l4-4 4 4m0 6l-4 4-4-4" />
-                      </svg>
+                  <div className="relative flex-1 w-full max-w-sm group">
+                    <div className="absolute -inset-0.5 bg-gradient-to-r from-blue-400 to-indigo-500 rounded-xl blur opacity-20 group-hover:opacity-40 transition duration-300"></div>
+                    <div className="relative flex items-center bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 hover:border-blue-300 dark:hover:border-blue-500 transition-colors shadow-sm overflow-hidden">
+                      <div className="px-4 py-2 bg-gray-50 dark:bg-gray-900/50 border-r border-gray-200 dark:border-gray-700 flex items-center justify-center">
+                        <span className="text-lg">🗣️</span>
+                      </div>
+                      <select
+                        value={selectedVoiceName}
+                        onChange={(e) => {
+                          const name = e.target.value
+                          setSelectedVoiceName(name)
+                          selectedVoiceNameRef.current = name
+                        }}
+                        className="appearance-none w-full bg-transparent px-4 py-2.5 text-sm font-medium text-gray-700 dark:text-gray-200 cursor-pointer outline-none focus:ring-0"
+                      >
+                        <option value="">{isLoading ? '⏳ Загрузка голосов...' : '✨ Автоматический голос'}</option>
+                        {filteredVoices.map(v => {
+                          const gender = getVoiceGender(v.name)
+                          const icon = gender === 'female' ? '👩' : gender === 'male' ? '👨' : '🎤'
+                          const cleanName = v.name.replace(/Microsoft |Google |Apple /gi, '').trim()
+                          return (
+                            <option key={v.name} value={v.name}>
+                              {icon} {cleanName}
+                            </option>
+                          )
+                        })}
+                      </select>
+                      <div className="absolute right-3 pointer-events-none text-gray-400 group-hover:text-blue-500 transition-colors">
+                        <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 9l4-4 4 4m0 6l-4 4-4-4" />
+                        </svg>
+                      </div>
                     </div>
                   </div>
                 </div>
