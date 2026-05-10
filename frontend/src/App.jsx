@@ -50,13 +50,12 @@ const THEMES_DATA = [
   { id: 'culture', title: 'Культура', icon: '🎭', description: 'Традиции, искусство' },
 ]
 
-// User state
+// User state (без гостевого аккаунта — анонимный пользователь)
 const INITIAL_USER = {
   xp: 0,
   level: 1,
   medals: [],
   unlockedThemes: ['travel', 'food', 'work'], // Первые 3 темы открыты по умолчанию
-  name: 'Гость',
   progress: {}, // { [themeId_diff_lang_lang]: { lastIndex: 0, scores: { [index]: score } } }
 }
 
@@ -149,13 +148,12 @@ function App() {
     }
   }
 
-  // Сохранение данных пользователя в localStorage при изменениях
+  // Сохранение данных пользователя в localStorage — только для авторизованных
   useEffect(() => {
-    // Всегда сохраняем текущую сессию (в том числе прогресс гостя)
-    localStorage.setItem('linguaquest_user', JSON.stringify(user))
-    
-    // Если пользователь авторизован, обновляем его данные в "базе"
     if (user.email) {
+      // Сохраняем текущую сессию
+      localStorage.setItem('linguaquest_user', JSON.stringify(user))
+      // Обновляем в "базе" пользователей
       const usersData = localStorage.getItem('linguaquest_users')
       if (usersData) {
         const users = JSON.parse(usersData)
@@ -166,6 +164,7 @@ function App() {
         }
       }
     }
+    // Гость: не сохраняем автоматически, прогресс хранится только в памяти
   }, [user])
 
   // Автоматическое повышение уровня при накоплении XP

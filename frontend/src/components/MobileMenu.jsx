@@ -112,7 +112,6 @@ export default function MobileMenu({ currentTab, setCurrentTab, user, navItems, 
                     </>
                   ) : (
                     <>
-                      <span className="text-sm font-medium text-gray-600">Гость</span>
                       <div className="flex justify-between items-center">
                         <div className="text-xs font-medium text-gray-600 flex items-center space-x-1">
                           <span>XP: {user.xp}</span>

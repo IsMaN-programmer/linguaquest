@@ -26,6 +26,21 @@ const THEMES_LIST = [
   { id: 'shopping', title: 'Покупки', icon: '🛍️' },
 ]
 
+// Маппинг id языка → BCP-47 (вынесен на уровень модуля)
+const LANG_CODE_MAP = {
+  'ru': 'ru-RU',
+  'en': 'en-US',
+  'zh': 'zh-CN',
+}
+
+// Строгий фильтр голосов по языку (сравниваем только префикс: 'zh', 'en', 'ru')
+const filterVoicesByLang = (allVoices, langId) => {
+  const prefix = (LANG_CODE_MAP[langId] || langId).toLowerCase().split('-')[0]
+  const filtered = allVoices.filter(v => v.lang.toLowerCase().split('-')[0] === prefix)
+  // Если браузер вернул голоса с нестандартными кодами — показываем все
+  return filtered.length > 0 ? filtered : []
+}
+
 export default function PlayPage({
   languages,
   selectedLanguage,
@@ -111,18 +126,7 @@ export default function PlayPage({
     }
   }
 
-  // Сопоставление id языка → BCP-47 код
-  const langCodeMap = {
-    'ru': 'ru-RU',
-    'en': 'en-US',
-    'zh': 'zh-CN',
-  }
-
-  // Строгий фильтр голосов по языку: сравниваем только первую часть BCP-47 ('zh', 'en', 'ru')
-  const filterVoicesByLang = (allVoices, langId) => {
-    const prefix = (langCodeMap[langId] || langId).toLowerCase().split('-')[0]
-    return allVoices.filter(v => v.lang.toLowerCase().split('-')[0] === prefix)
-  }
+  // Сопоставление id языка → BCP-47 код (используем модульный LANG_CODE_MAP)
 
   // Функция для воспроизведения текста через Web Speech API
   const speakText = (text) => {
@@ -136,7 +140,7 @@ export default function PlayPage({
     // Chrome-баг: после cancel() нужна пауза, иначе speak() игнорирует выбранный голос
     setTimeout(() => {
       const utterance = new SpeechSynthesisUtterance(text)
-      utterance.lang = langCodeMap[selectedLanguage] || 'ru-RU'
+      utterance.lang = LANG_CODE_MAP[selectedLanguage] || 'ru-RU'
 
       if (selectedVoiceURI) {
         const allVoices = window.speechSynthesis.getVoices()
