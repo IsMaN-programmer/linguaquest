@@ -110,27 +110,37 @@ export default function PlayPage({
     }
   }
 
+  // Сопоставление id языка → BCP-47 код
+  const langCodeMap = {
+    'ru': 'ru-RU',
+    'en': 'en-US',
+    'zh': 'zh-CN',
+  }
+
+  // Фильтрация голосов по выбранному языку
+  const getVoicesForLang = (langId) => {
+    const code = langCodeMap[langId] || langId
+    return window.speechSynthesis.getVoices().filter(v =>
+      v.lang.toLowerCase().startsWith(code.toLowerCase().split('-')[0])
+    )
+  }
+
   // Функция для воспроизведения текста через Web Speech API
   const speakText = (text) => {
     if ('speechSynthesis' in window) {
       window.speechSynthesis.cancel()
       
       const utterance = new SpeechSynthesisUtterance(text)
+      utterance.lang = langCodeMap[selectedLanguage] || 'ru-RU'
       
-      const langMap = {
-        'ru': 'ru-RU',
-        'en': 'en-US',
-        'zh': 'zh-CN'
-      }
-      utterance.lang = langMap[selectedLanguage] || 'ru-RU'
-      
+      // Загружаем актуальный список голосов в момент вызова
+      const allVoices = window.speechSynthesis.getVoices()
       if (selectedVoiceURI) {
-        const voice = voices.find(v => v.voiceURI === selectedVoiceURI)
+        const voice = allVoices.find(v => v.voiceURI === selectedVoiceURI)
         if (voice) utterance.voice = voice
       }
       
-      utterance.rate = 0.9 
-      
+      utterance.rate = 0.9
       utterance.onstart = () => setIsPlaying(true)
       utterance.onend = () => setIsPlaying(false)
       utterance.onerror = () => setIsPlaying(false)
@@ -320,52 +330,58 @@ export default function PlayPage({
           ))}
         </div>
 
-        {voices.filter(v => v.lang.toLowerCase().includes(selectedLanguage)).length > 0 && (
-          <div className="mt-6 pt-6 border-t border-gray-100 dark:border-gray-800">
-            <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
-              <div className="flex items-center gap-2 text-gray-500 dark:text-gray-400">
-                <svg className="w-5 h-5 text-blue-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z" />
-                </svg>
-                <span className="text-sm font-semibold tracking-wide uppercase text-gray-500 dark:text-gray-400">
-                  Голос диктора
-                </span>
-              </div>
-              
-              <div className="relative flex-1 w-full max-w-sm group">
-                <div className="absolute -inset-0.5 bg-gradient-to-r from-blue-400 to-indigo-500 rounded-xl blur opacity-20 group-hover:opacity-40 transition duration-300"></div>
-                <div className="relative flex items-center bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 hover:border-blue-300 dark:hover:border-blue-500 transition-colors shadow-sm overflow-hidden">
-                  <div className="px-4 py-2 bg-gray-50 dark:bg-gray-900/50 border-r border-gray-200 dark:border-gray-700 flex items-center justify-center">
-                    <span className="text-lg">🗣️</span>
-                  </div>
-                  <select 
-                    value={selectedVoiceURI} 
-                    onChange={(e) => setSelectedVoiceURI(e.target.value)}
-                    className="appearance-none w-full bg-transparent px-4 py-2.5 text-sm font-medium text-gray-700 dark:text-gray-200 cursor-pointer outline-none focus:ring-0"
-                  >
-                    <option value="">✨ Автоматический голос</option>
-                    {voices.filter(v => v.lang.toLowerCase().includes(selectedLanguage)).map(v => {
-                      const isFemale = v.name.toLowerCase().includes('female') || v.name.toLowerCase().includes('girl') || v.name.toLowerCase().includes('zira') || v.name.toLowerCase().includes('haruka')
-                      const isMale = v.name.toLowerCase().includes('male') || v.name.toLowerCase().includes('boy') || v.name.toLowerCase().includes('david') || v.name.toLowerCase().includes('mark')
-                      const icon = isFemale ? '👩' : isMale ? '👨' : '🤖'
-                      const cleanName = v.name.replace(/Microsoft |Google |Apple /gi, '').trim()
-                      return (
-                        <option key={v.voiceURI} value={v.voiceURI}>
-                          {icon} {cleanName}
-                        </option>
-                      )
-                    })}
-                  </select>
-                  <div className="absolute right-3 pointer-events-none text-gray-400 group-hover:text-blue-500 transition-colors">
-                    <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 9l4-4 4 4m0 6l-4 4-4-4" />
-                    </svg>
+        {(() => {
+          const filteredVoices = voices.filter(v =>
+            v.lang.toLowerCase().startsWith((langCodeMap[selectedLanguage] || selectedLanguage).toLowerCase().split('-')[0])
+          )
+          if (filteredVoices.length === 0) return null
+          return (
+            <div className="mt-6 pt-6 border-t border-gray-100 dark:border-gray-800">
+              <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
+                <div className="flex items-center gap-2 text-gray-500 dark:text-gray-400">
+                  <svg className="w-5 h-5 text-blue-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z" />
+                  </svg>
+                  <span className="text-sm font-semibold tracking-wide uppercase text-gray-500 dark:text-gray-400">
+                    Голос диктора
+                  </span>
+                </div>
+
+                <div className="relative flex-1 w-full max-w-sm group">
+                  <div className="absolute -inset-0.5 bg-gradient-to-r from-blue-400 to-indigo-500 rounded-xl blur opacity-20 group-hover:opacity-40 transition duration-300"></div>
+                  <div className="relative flex items-center bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 hover:border-blue-300 dark:hover:border-blue-500 transition-colors shadow-sm overflow-hidden">
+                    <div className="px-4 py-2 bg-gray-50 dark:bg-gray-900/50 border-r border-gray-200 dark:border-gray-700 flex items-center justify-center">
+                      <span className="text-lg">🗣️</span>
+                    </div>
+                    <select
+                      value={selectedVoiceURI}
+                      onChange={(e) => setSelectedVoiceURI(e.target.value)}
+                      className="appearance-none w-full bg-transparent px-4 py-2.5 text-sm font-medium text-gray-700 dark:text-gray-200 cursor-pointer outline-none focus:ring-0"
+                    >
+                      <option value="">✨ Автоматический голос</option>
+                      {filteredVoices.map(v => {
+                        const isFemale = v.name.toLowerCase().includes('female') || v.name.toLowerCase().includes('girl') || v.name.toLowerCase().includes('zira') || v.name.toLowerCase().includes('haruka')
+                        const isMale = v.name.toLowerCase().includes('male') || v.name.toLowerCase().includes('boy') || v.name.toLowerCase().includes('david') || v.name.toLowerCase().includes('mark')
+                        const icon = isFemale ? '👩' : isMale ? '👨' : '🤖'
+                        const cleanName = v.name.replace(/Microsoft |Google |Apple /gi, '').trim()
+                        return (
+                          <option key={v.voiceURI} value={v.voiceURI}>
+                            {icon} {cleanName}
+                          </option>
+                        )
+                      })}
+                    </select>
+                    <div className="absolute right-3 pointer-events-none text-gray-400 group-hover:text-blue-500 transition-colors">
+                      <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 9l4-4 4 4m0 6l-4 4-4-4" />
+                      </svg>
+                    </div>
                   </div>
                 </div>
               </div>
             </div>
-          </div>
-        )}
+          )
+        })()}
       </div>
 
       {/* Theme Selection */}
