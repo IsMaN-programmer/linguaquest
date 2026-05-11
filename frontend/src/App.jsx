@@ -4,9 +4,14 @@ import Home from './pages/Home'
 import PlayPage from './pages/Play'
 import Themes from './pages/Themes'
 import Achievements from './pages/Achievements'
+import About from './pages/About'
+import FAQ from './pages/FAQ'
+import Contacts from './pages/Contacts'
+import Privacy from './pages/Privacy'
 import MobileMenu from './components/MobileMenu'
 import AuthModal from './components/AuthModal'
 import ProfileMenu from './components/ProfileMenu'
+import Footer from './components/Footer'
 
 // Navigation tabs
 const NAV_ITEMS = [
@@ -167,17 +172,17 @@ function App() {
     // Гость: не сохраняем автоматически, прогресс хранится только в памяти
   }, [user])
 
-  // Автоматическое повышение уровня при накоплении XP
+  // Автоматическое повышение уровня: каждые 5000 XP = новый уровень
   useEffect(() => {
-    const newLevel = Math.floor(Math.sqrt(user.xp / 100)) + 1
+    const newLevel = Math.floor(user.xp / 5000) + 1
     if (newLevel !== user.level) {
       setUser(prev => ({ ...prev, level: newLevel }))
     }
   }, [user.xp, user.level])
 
-  // Разблокировка новых тем при достижении уровня
+  // Разблокировка тем: уровень 1 → 3 темы, каждый следующий уровень +1 тема
   useEffect(() => {
-    const themesToUnlock = Math.min(3 + Math.floor((user.level - 1) / 2), THEMES_DATA.length)
+    const themesToUnlock = Math.min(2 + user.level, THEMES_DATA.length)
     const unlockedThemeIds = THEMES_DATA.slice(0, themesToUnlock).map(t => t.id)
     
     if (unlockedThemeIds.length > user.unlockedThemes.length) {
@@ -191,6 +196,14 @@ function App() {
     setCurrentTab('play')
   }
 
+  // XP за оценку: 9-10 → 50xp, 7-8 → 25xp, 5-6 → 10xp, <5 → 0xp
+  const getXpForScore = (s) => {
+    if (s >= 9) return 50
+    if (s >= 7) return 25
+    if (s >= 5) return 10
+    return 0
+  }
+
   const handleScore = (newScore, themeId, difficulty, lang, index) => {
     setScore(newScore)
     
@@ -202,9 +215,9 @@ function App() {
         const themeProgress = prevProgress[progressKey] || { lastIndex: index, scores: {} }
         const prevScore = themeProgress.scores[index] || 0
         
+        // Начисляем только разницу (если улучшили результат)
         let xpDelta = 0
         if (newScore > prevScore) {
-          const getXpForScore = (s) => s >= 8 ? s * 10 : s >= 6 ? s * 5 : 0;
           xpDelta = getXpForScore(newScore) - getXpForScore(prevScore)
         }
         
@@ -219,7 +232,7 @@ function App() {
         return {
           ...prev,
           xp: prev.xp + Math.max(0, xpDelta),
-          medals: newScore >= 8 && prevScore < 8 ? [...prev.medals, `gold_${Date.now()}`] : prev.medals,
+          medals: newScore >= 9 && prevScore < 9 ? [...prev.medals, `gold_${Date.now()}`] : prev.medals,
           progress: {
             ...prevProgress,
             [progressKey]: newThemeProgress
@@ -250,9 +263,14 @@ function App() {
     })
   }
 
+  const navigate = (tab) => {
+    setCurrentTab(tab)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
   const renderContent = () => {
     switch (currentTab) {
-      case 'home': return <Home onPlay={() => setCurrentTab('play')} />
+      case 'home': return <Home onPlay={() => navigate('play')} />
       case 'play': return <PlayPage
         languages={['ru', 'en', 'zh']}
         selectedLanguage={selectedLanguage}
@@ -266,13 +284,17 @@ function App() {
         userAudio={userAudio}
         setUserAudio={setUserAudio}
         setIsRecordingParent={setIsRecording}
-        onChangeTheme={() => setCurrentTab('themes')}
+        onChangeTheme={() => navigate('themes')}
         userProgress={user.progress || {}}
         onSaveProgress={handleSaveProgress}
       />
       case 'themes': return <Themes themes={THEMES_DATA} onPlay={handlePlayTheme} unlockedThemes={user.unlockedThemes} userProgress={user.progress || {}} />
       case 'achievements': return <Achievements user={user} />
-      default: return <Home onPlay={() => setCurrentTab('play')} />
+      case 'about': return <About onNavigate={navigate} />
+      case 'faq': return <FAQ onNavigate={navigate} />
+      case 'contacts': return <Contacts onNavigate={navigate} />
+      case 'privacy': return <Privacy onNavigate={navigate} />
+      default: return <Home onPlay={() => navigate('play')} />
     }
   }
 
@@ -351,40 +373,7 @@ function App() {
         {renderContent()}
       </main>
 
-      <footer className="bg-white border-t border-gray-200 mt-12">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-6 sm:gap-8">
-            <div>
-              <h3 className="font-semibold text-gray-900 mb-3">О проекте</h3>
-              <ul className="space-y-2">
-                <li><a href="#about" className="text-gray-600 hover:text-blue-600 text-sm">О проекте</a></li>
-                <li><a href="#faq" className="text-gray-600 hover:text-blue-600 text-sm">FAQ</a></li>
-                <li><a href="#contacts" className="text-gray-600 hover:text-blue-600 text-sm">Контакты</a></li>
-                <li><a href="#support" className="text-gray-600 hover:text-blue-600 text-sm">Поддержка</a></li>
-              </ul>
-            </div>
-            <div>
-              <h3 className="font-semibold text-gray-900 mb-3">Настройки</h3>
-              <ul className="space-y-2 text-gray-600">
-                <li><a href="#settings" className="hover:text-blue-600 text-sm">Настройки профиля</a></li>
-                <li><a href="#shop" className="hover:text-blue-600 text-sm">Магазин</a></li>
-                <li><a href="#privacy" className="hover:text-blue-600 text-sm">Политика конфидициальности</a></li>
-              </ul>
-            </div>
-            <div>
-              <h3 className="font-semibold text-gray-900 mb-3">Языки</h3>
-              <ul className="space-y-2 text-gray-600 text-sm">
-                <li>Русский 🇷🇺</li>
-                <li>Английский 🇬🇧</li>
-                <li>Китайский 🇨🇳</li>
-              </ul>
-            </div>
-            <div>
-              <p className="text-gray-500 text-xs sm:text-sm">© 2026 LinguaQuest. AI-powered language trainer.</p>
-            </div>
-          </div>
-        </div>
-      </footer>
+      <Footer onNavigate={navigate} />
 
               <AuthModal isOpen={authOpen} onClose={() => setAuthOpen(false)} onAuthSuccess={handleAuthSuccess} />
     </div>

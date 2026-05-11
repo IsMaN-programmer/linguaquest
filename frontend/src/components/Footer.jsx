@@ -1,43 +1,104 @@
 import React from 'react'
 
-export default function Footer({ links }) {
+export default function Footer({ onNavigate }) {
   return (
-    <footer className="bg-gray-900 text-white mt-20">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
-          <div>
-            <h3 className="text-xl font-bold mb-4">LinguaQuest</h3>
-            <p className="text-gray-400">ИИ-тренажёр для тренировки разговорной речи на русском, английском и китайском языках.</p>
+    <footer className="footer-root">
+      {/* TOP SECTION */}
+      <div className="footer-top">
+        <div className="footer-inner">
+          {/* BRAND */}
+          <div className="footer-brand">
+            <div className="footer-logo">
+              <span className="footer-logo-globe">🌍</span>
+              <span className="footer-logo-text">LinguaQuest</span>
+            </div>
+            <p className="footer-tagline">
+              ИИ-тренажёр разговорной речи.<br />
+              Говори уверенно — на любом языке.
+            </p>
+            <div className="footer-langs">
+              <span className="footer-lang-badge">🇷🇺 Русский</span>
+              <span className="footer-lang-badge">🇬🇧 English</span>
+              <span className="footer-lang-badge">🇨🇳 中文</span>
+            </div>
           </div>
-          <div>
-            <h4 className="font-semibold mb-4">Меню</h4>
-            <ul className="space-y-2 text-gray-400">
-              <li><a href="#" className="hover:text-white">Главная</a></li>
-              <li><a href="#" className="hover:text-white">Play</a></li>
-              <li><a href="#" className="hover:text-white">Темы</a></li>
-              <li><a href="#" className="hover:text-white">Достижения</a></li>
-            </ul>
-          </div>
-          <div>
-            <h4 className="font-semibold mb-4">Поддержка</h4>
-            <ul className="space-y-2 text-gray-400">
-              <li><a href="#" className="hover:text-white">О проекте</a></li>
-              <li><a href="#" className="hover:text-white">FAQ</a></li>
-              <li><a href="#" className="hover:text-white">Контакты</a></li>
-              <li><a href="#" className="hover:text-white">Политика конфидициальности</a></li>
-            </ul>
-          </div>
-          <div>
-            <h4 className="font-semibold mb-4">Контакты</h4>
-            <ul className="space-y-2 text-gray-400">
-              <li>support@linguaquest.ru</li>
-              <li>+7 (999) 123-45-67</li>
-              <li>Москва, Россия</li>
-            </ul>
+
+          {/* NAV COLUMNS */}
+          <div className="footer-nav-cols">
+            <div className="footer-col">
+              <h4 className="footer-col-title">Навигация</h4>
+              <ul>
+                {[
+                  { label: 'Главная', tab: 'home' },
+                  { label: '▶ Play', tab: 'play' },
+                  { label: 'Темы', tab: 'themes' },
+                  { label: 'Достижения', tab: 'achievements' },
+                ].map(item => (
+                  <li key={item.tab}>
+                    <button
+                      className="footer-nav-link"
+                      onClick={() => onNavigate && onNavigate(item.tab)}
+                    >
+                      {item.label}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="footer-col">
+              <h4 className="footer-col-title">О нас</h4>
+              <ul>
+                {[
+                  { label: '🌍 О проекте', tab: 'about' },
+                  { label: '❓ FAQ', tab: 'faq' },
+                  { label: '📬 Контакты', tab: 'contacts' },
+                  { label: '🔒 Конфиденциальность', tab: 'privacy' },
+                ].map(item => (
+                  <li key={item.tab}>
+                    <button
+                      className="footer-nav-link"
+                      onClick={() => onNavigate && onNavigate(item.tab)}
+                    >
+                      {item.label}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="footer-col">
+              <h4 className="footer-col-title">Контакты</h4>
+              <ul className="footer-contacts-list">
+                <li>
+                  <span>📧</span>
+                  <a href="mailto:support@linguaquest.ru">support@linguaquest.ru</a>
+                </li>
+                <li>
+                  <span>💬</span>
+                  <a href="#">@linguaquest_bot</a>
+                </li>
+                <li>
+                  <span>🐙</span>
+                  <a href="#">GitHub</a>
+                </li>
+              </ul>
+            </div>
           </div>
         </div>
-        <div className="border-t border-gray-800 mt-12 pt-8 text-center text-gray-500">
+      </div>
+
+      {/* BOTTOM BAR */}
+      <div className="footer-bottom">
+        <div className="footer-inner footer-bottom-inner">
           <p>© 2026 LinguaQuest. Все права защищены.</p>
+          <div className="footer-bottom-links">
+            <button className="footer-bottom-link" onClick={() => onNavigate && onNavigate('privacy')}>Конфиденциальность</button>
+            <span className="footer-dot">·</span>
+            <button className="footer-bottom-link" onClick={() => onNavigate && onNavigate('faq')}>FAQ</button>
+            <span className="footer-dot">·</span>
+            <button className="footer-bottom-link" onClick={() => onNavigate && onNavigate('contacts')}>Контакты</button>
+          </div>
         </div>
       </div>
     </footer>

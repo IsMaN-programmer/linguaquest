@@ -7,20 +7,22 @@ export default function ProfileMenu({ user, onLogout, onUpdateUser }) {
   const [isOpen, setIsOpen] = useState(false)
   const [activeTab, setActiveTab] = useState('profile')
   const [editMode, setEditMode] = useState(false)
+  
   const [formData, setFormData] = useState({
     name: user.name || '',
     email: user.email || '',
     avatar: user.avatar || ''
   })
+  
   const [settings, setSettings] = useState({
     language: i18n.language || 'ru',
     notifications: true,
     theme: 'light'
   })
+  
   const menuRef = useRef(null)
   const fileInputRef = useRef(null)
 
-  // Закрытие меню при клике вне его
   useEffect(() => {
     const handleClickOutside = (event) => {
       if (menuRef.current && !menuRef.current.contains(event.target)) {
@@ -31,17 +33,14 @@ export default function ProfileMenu({ user, onLogout, onUpdateUser }) {
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [])
 
-  // Загрузка настроек из localStorage
   useEffect(() => {
     const savedSettings = localStorage.getItem('linguaquest_settings')
     if (savedSettings) {
       const parsed = JSON.parse(savedSettings)
       setSettings(parsed)
-      // Применяем язык
       if (parsed.language) {
         i18n.changeLanguage(parsed.language)
       }
-      // Применяем тему
       if (parsed.theme === 'dark') {
         document.documentElement.classList.add('dark')
       } else {
@@ -72,7 +71,6 @@ export default function ProfileMenu({ user, onLogout, onUpdateUser }) {
     setSettings(newSettings)
     localStorage.setItem('linguaquest_settings', JSON.stringify(newSettings))
     
-    // Применяем изменения
     if (key === 'language') {
       i18n.changeLanguage(value)
     }
@@ -85,13 +83,13 @@ export default function ProfileMenu({ user, onLogout, onUpdateUser }) {
     }
   }
 
-  const currentLevelXp = Math.pow(user.level - 1, 2) * 100;
-  const xpForNextLevel = Math.pow(user.level, 2) * 100;
-  const xpProgress = Math.max(0, Math.min(100, ((user.xp - currentLevelXp) / (xpForNextLevel - currentLevelXp)) * 100));
+  const XP_PER_LEVEL = 5000;
+  const xpInCurrentLevel = user.xp % XP_PER_LEVEL;
+  const xpToNextLevel = XP_PER_LEVEL - xpInCurrentLevel;
+  const xpProgress = Math.max(0, Math.min(100, (xpInCurrentLevel / XP_PER_LEVEL) * 100));
 
   return (
     <div className="relative" ref={menuRef}>
-      {/* Profile Avatar Button */}
       <button
         onClick={() => setIsOpen(!isOpen)}
         className="flex items-center space-x-2 px-3 py-2 rounded-full hover:bg-blue-50 transition-colors"
@@ -106,10 +104,8 @@ export default function ProfileMenu({ user, onLogout, onUpdateUser }) {
         <span className="text-sm font-medium text-gray-700 hidden md:block">{user.name}</span>
       </button>
 
-      {/* Dropdown Menu */}
       {isOpen && (
         <div className="fixed inset-x-4 top-16 sm:absolute sm:inset-auto sm:right-0 sm:mt-2 sm:w-80 bg-white dark:bg-gray-800 rounded-2xl shadow-2xl border border-gray-100 dark:border-gray-700 z-[100] overflow-hidden">
-          {/* Tabs */}
           <div className="flex border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900">
             <button
               onClick={() => setActiveTab('profile')}
@@ -140,34 +136,43 @@ export default function ProfileMenu({ user, onLogout, onUpdateUser }) {
             </button>
           </div>
 
-          {/* Content */}
           <div className="p-4 max-h-96 overflow-y-auto dark:bg-gray-800">
-            {/* Profile Tab */}
             {activeTab === 'profile' && (
               <div className="space-y-4">
-                {/* Avatar */}
                 <div className="flex flex-col items-center">
                   <div className="relative">
                     <div className="w-20 h-20 rounded-full bg-gradient-to-br from-blue-500 to-cyan-400 flex items-center justify-center text-white text-3xl font-bold mb-3 overflow-hidden">
-                      {formData.avatar ? (
-                        <img src={formData.avatar} alt="Avatar" className="w-full h-full object-cover" />
+                      {!editMode ? (
+                        user.avatar ? (
+                          <img src={user.avatar} alt="Avatar" className="w-full h-full object-cover" />
+                        ) : (
+                          user.name ? user.name[0].toUpperCase() : 'U'
+                        )
                       ) : (
-                        user.name ? user.name[0].toUpperCase() : 'U'
+                        formData.avatar ? (
+                          <img src={formData.avatar} alt="Avatar" className="w-full h-full object-cover" />
+                        ) : (
+                          formData.name ? formData.name[0].toUpperCase() : 'U'
+                        )
                       )}
                     </div>
-                    <button
-                      onClick={() => fileInputRef.current?.click()}
-                      className="absolute bottom-2 right-0 w-8 h-8 bg-blue-600 rounded-full flex items-center justify-center text-white hover:bg-blue-700 transition-colors"
-                    >
-                      <Camera className="w-4 h-4" />
-                    </button>
-                    <input
-                      ref={fileInputRef}
-                      type="file"
-                      accept="image/*"
-                      onChange={handleAvatarChange}
-                      className="hidden"
-                    />
+                    {editMode && (
+                      <>
+                        <button
+                          onClick={() => fileInputRef.current?.click()}
+                          className="absolute bottom-2 right-0 w-8 h-8 bg-blue-600 rounded-full flex items-center justify-center text-white hover:bg-blue-700 transition-colors"
+                        >
+                          <Camera className="w-4 h-4" />
+                        </button>
+                        <input
+                          ref={fileInputRef}
+                          type="file"
+                          accept="image/*"
+                          onChange={handleAvatarChange}
+                          className="hidden"
+                        />
+                      </>
+                    )}
                   </div>
                   {!editMode ? (
                     <>
@@ -224,10 +229,8 @@ export default function ProfileMenu({ user, onLogout, onUpdateUser }) {
               </div>
             )}
 
-            {/* Settings Tab */}
             {activeTab === 'settings' && (
               <div className="space-y-4">
-                {/* Language */}
                 <div>
                   <label className="flex items-center text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                     <Globe className="w-4 h-4 mr-2" />
@@ -244,7 +247,6 @@ export default function ProfileMenu({ user, onLogout, onUpdateUser }) {
                   </select>
                 </div>
 
-                {/* Notifications */}
                 <div>
                   <label className="flex items-center justify-between text-sm font-medium text-gray-700 dark:text-gray-300">
                     <span className="flex items-center">
@@ -267,7 +269,6 @@ export default function ProfileMenu({ user, onLogout, onUpdateUser }) {
                   <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Получать уведомления о достижениях и новых темах</p>
                 </div>
 
-                {/* Theme */}
                 <div>
                   <label className="flex items-center text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                     Тема оформления
@@ -298,23 +299,20 @@ export default function ProfileMenu({ user, onLogout, onUpdateUser }) {
               </div>
             )}
 
-            {/* Progress Tab */}
             {activeTab === 'progress' && (
               <div className="space-y-4">
-                {/* Level */}
                 <div className="text-center">
                   <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-gradient-to-br from-blue-500 to-cyan-400 text-white text-2xl font-bold mb-2">
                     {user.level}
                   </div>
                   <h3 className="text-lg font-bold text-gray-900 dark:text-white">Уровень {user.level}</h3>
-                  <p className="text-sm text-gray-500 dark:text-gray-400">До следующего уровня: {xpForNextLevel - user.xp} XP</p>
+                  <p className="text-sm text-gray-500 dark:text-gray-400">До следующего уровня: {xpToNextLevel} XP</p>
                 </div>
 
-                {/* XP Progress Bar */}
                 <div>
                   <div className="flex justify-between text-xs text-gray-600 dark:text-gray-400 mb-1">
-                    <span>XP: {user.xp}</span>
-                    <span>{xpForNextLevel} XP</span>
+                    <span>XP: {Math.floor(xpInCurrentLevel)} / {XP_PER_LEVEL}</span>
+                    <span>Всего: {user.xp}</span>
                   </div>
                   <div className="h-3 bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden">
                     <div
@@ -324,7 +322,6 @@ export default function ProfileMenu({ user, onLogout, onUpdateUser }) {
                   </div>
                 </div>
 
-                {/* Stats */}
                 <div className="grid grid-cols-2 gap-3">
                   <div className="bg-blue-50 dark:bg-blue-900/30 rounded-lg p-3 text-center">
                     <p className="text-2xl font-bold text-blue-600 dark:text-blue-400">{user.unlockedThemes?.length || 0}</p>
@@ -336,7 +333,6 @@ export default function ProfileMenu({ user, onLogout, onUpdateUser }) {
                   </div>
                 </div>
 
-                {/* Achievements Preview */}
                 <div>
                   <h4 className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">Последние достижения</h4>
                   <div className="space-y-2">
@@ -356,7 +352,6 @@ export default function ProfileMenu({ user, onLogout, onUpdateUser }) {
             )}
           </div>
 
-          {/* Logout Button */}
           <div className="border-t border-gray-200 dark:border-gray-700 p-3">
             <button
               onClick={() => {

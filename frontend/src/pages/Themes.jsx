@@ -93,7 +93,7 @@ export default function Themes({ themes, onPlay, unlockedThemes = [], userProgre
                 <div key={theme.id} className="bg-gray-50 dark:bg-gray-800 rounded-lg sm:rounded-xl p-3 sm:p-4">
                   <Lock className="w-6 h-6 sm:w-8 sm:h-8 mx-auto text-gray-400 mb-2" />
                   <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-300 line-clamp-2 mb-1">{theme.title}</p>
-                  <p className="text-xs text-gray-400">Ур. {requiredLevel}</p>
+                  <p className="text-xs text-gray-400">Уровень {requiredLevel}</p>
                 </div>
               )
             })}

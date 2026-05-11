@@ -5,16 +5,18 @@ import { Trophy, Star, Medal, Award } from 'lucide-react'
 export default function Achievements({ user }) {
   const { t } = useTranslation()
 
-  // Current level based on dynamic XP formula
-  const currentLevelXp = Math.pow(user.level - 1, 2) * 100;
-  const nextLevelXp = Math.pow(user.level, 2) * 100;
-  const xpProgress = Math.max(0, Math.min(100, ((user.xp - currentLevelXp) / (nextLevelXp - currentLevelXp)) * 100));
+  // Каждый уровень = 5000 XP
+  const XP_PER_LEVEL = 5000
+  const currentLevelXp = (user.level - 1) * XP_PER_LEVEL
+  const nextLevelXp = user.level * XP_PER_LEVEL
+  const xpInCurrentLevel = user.xp - currentLevelXp
+  const xpProgress = Math.max(0, Math.min(100, (xpInCurrentLevel / XP_PER_LEVEL) * 100))
 
   const getRank = (level) => {
     if (level < 2) return { name: t('novice'), icon: '👶' };
-    if (level < 4) return { name: t('student'), icon: '📖' };
-    if (level < 6) return { name: t('scholar'), icon: '🎓' };
-    if (level < 8) return { name: t('expert'), icon: '🧠' };
+    if (level < 5) return { name: t('student'), icon: '📖' };
+    if (level < 10) return { name: t('scholar'), icon: '🎓' };
+    if (level < 15) return { name: t('expert'), icon: '🧠' };
     return { name: t('master'), icon: '🏆' };
   }
   const currentRank = getRank(user.level);
@@ -46,7 +48,7 @@ export default function Achievements({ user }) {
           <div className="text-5xl sm:text-6xl font-bold mb-3 sm:mb-4">{currentRank.icon}</div>
           <div className="text-2xl sm:text-3xl font-bold">Уровень {user.level} - {currentRank.name}</div>
           <div className="mt-3 sm:mt-4 text-blue-200 text-sm sm:text-base">
-            {user.xp} / {nextLevelXp} {t('xp')}
+            {xpInCurrentLevel} / {XP_PER_LEVEL} XP до следующего уровня
           </div>
           <div className="mt-4 sm:mt-6">
             <div className="flex justify-between text-xs sm:text-sm mb-2 text-blue-200">
@@ -54,7 +56,7 @@ export default function Achievements({ user }) {
               <span>{Math.min(100, Math.round(xpProgress))}%</span>
             </div>
             <div className="h-2 sm:h-3 bg-blue-400/30 rounded-full overflow-hidden">
-              <div className="h-full bg-white/80 rounded-full" style={{ width: `${xpProgress}%` }} />
+              <div className="h-full bg-white/80 rounded-full transition-all duration-500" style={{ width: `${xpProgress}%` }} />
             </div>
           </div>
         </div>
@@ -93,8 +95,26 @@ export default function Achievements({ user }) {
             <Star className="w-5 h-5 sm:w-6 sm:h-6 text-green-600" />
             {t('xp')}
           </h2>
-          <div className="text-4xl sm:text-5xl font-bold text-green-600 mb-2">{user.xp}</div>
-          <div className="text-green-800 text-sm sm:text-base">Очки накоплены за выполнение заданий, достижения уровней и отличное произношение</div>
+          <div className="text-4xl sm:text-5xl font-bold text-green-600 mb-3">{user.xp}</div>
+          <div className="text-green-800 text-sm sm:text-base mb-4">Всего накоплено очков опыта</div>
+          <div className="space-y-2 text-sm">
+            <div className="flex items-center justify-between bg-white/70 rounded-lg px-3 py-2">
+              <span className="text-gray-600">🏅 Оценка 9–10</span>
+              <span className="font-bold text-green-700">+50 XP</span>
+            </div>
+            <div className="flex items-center justify-between bg-white/70 rounded-lg px-3 py-2">
+              <span className="text-gray-600">👍 Оценка 7–8</span>
+              <span className="font-bold text-blue-700">+25 XP</span>
+            </div>
+            <div className="flex items-center justify-between bg-white/70 rounded-lg px-3 py-2">
+              <span className="text-gray-600">📝 Оценка 5–6</span>
+              <span className="font-bold text-orange-600">+10 XP</span>
+            </div>
+            <div className="flex items-center justify-between bg-white/70 rounded-lg px-3 py-2">
+              <span className="text-gray-600">❌ Ниже 5</span>
+              <span className="font-bold text-gray-400">0 XP</span>
+            </div>
+          </div>
         </div>
       </div>
 

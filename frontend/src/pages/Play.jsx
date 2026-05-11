@@ -729,23 +729,23 @@ export default function PlayPage({
         </div>
 
         {/* Sample Content */}
-        <div className="p-6 sm:p-8">
-          <h3 className="font-semibold text-gray-900 mb-3 sm:mb-4 text-sm sm:text-base">Примеры для уровня: {selectedDifficulty}</h3>
+        <div className="p-6 sm:p-8 dark:border-t dark:border-gray-700">
+          <h3 className="font-semibold text-gray-900 dark:text-white mb-3 sm:mb-4 text-sm sm:text-base">Примеры для уровня: {selectedDifficulty}</h3>
           <div className="space-y-2 sm:space-y-3">
             {theme && (
               <>
-                <div className="bg-blue-50 rounded-lg p-3 sm:p-4 flex items-start gap-2 sm:gap-3">
+                <div className="bg-blue-50 dark:bg-blue-900/20 rounded-lg p-3 sm:p-4 flex items-start gap-2 sm:gap-3">
                   <span className="text-lg sm:text-xl flex-shrink-0">🗣️</span>
-                  <p className="text-gray-700 text-sm sm:text-base">
-                    <span className="font-medium text-blue-900">Эталон:</span>
+                  <p className="text-gray-700 dark:text-gray-300 text-sm sm:text-base">
+                    <span className="font-medium text-blue-900 dark:text-blue-300">Эталон:</span>
                     {theme.id === 'travel'
                       ? ' Аэропорт, билет, посадка'
                       : ' Заказать еду, счёт, блюдо'}
                   </p>
                 </div>
-                <div className="bg-gray-50 rounded-lg p-3 sm:p-4 flex items-start gap-2 sm:gap-3">
+                <div className="bg-gray-50 dark:bg-gray-800/50 rounded-lg p-3 sm:p-4 flex items-start gap-2 sm:gap-3 border dark:border-gray-700">
                   <span className="text-lg sm:text-xl flex-shrink-0">📝</span>
-                  <p className="text-gray-700 text-sm sm:text-base">Слушайте, повторите и сравните с эталоном</p>
+                  <p className="text-gray-700 dark:text-gray-300 text-sm sm:text-base">Слушайте, повторите и сравните с эталоном</p>
                 </div>
               </>
             )}

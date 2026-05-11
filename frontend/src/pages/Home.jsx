@@ -31,8 +31,8 @@ function TabAbout() {
     <div className="space-y-8">
       <div className="text-center space-y-3">
         <div className="text-5xl">🤖</div>
-        <h3 className="text-2xl sm:text-3xl font-bold text-gray-900">О тренажёре LinguaQuest</h3>
-        <p className="text-gray-600 text-base sm:text-lg max-w-2xl mx-auto leading-relaxed">
+        <h3 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white">О тренажёре LinguaQuest</h3>
+        <p className="text-gray-600 dark:text-gray-300 text-base sm:text-lg max-w-2xl mx-auto leading-relaxed">
           LinguaQuest — это инновационная онлайн-платформа, использующая искусственный интеллект
           для тренировки навыков разговорной речи. Наш ИИ-модуль анализирует ваше произношение
           и даёт точную оценку в баллах от 0 до 10 по нескольким критериям.
@@ -45,11 +45,11 @@ function TabAbout() {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: i * 0.07 }}
-            className="bg-white rounded-2xl p-5 sm:p-6 shadow-md border border-blue-50 hover:shadow-lg hover:-translate-y-1 transition-all"
+            className="bg-white dark:bg-gray-800 rounded-2xl p-5 sm:p-6 shadow-md border border-blue-50 dark:border-gray-700 hover:shadow-lg hover:-translate-y-1 transition-all"
           >
             <div className="text-3xl mb-3">{f.icon}</div>
-            <h4 className="font-bold text-gray-900 mb-2 text-base sm:text-lg">{f.title}</h4>
-            <p className="text-gray-600 text-sm sm:text-base leading-relaxed">{f.desc}</p>
+            <h4 className="font-bold text-gray-900 dark:text-white mb-2 text-base sm:text-lg">{f.title}</h4>
+            <p className="text-gray-600 dark:text-gray-300 text-sm sm:text-base leading-relaxed">{f.desc}</p>
           </motion.div>
         ))}
       </div>
@@ -86,8 +86,8 @@ function TabLanguages() {
     <div className="space-y-8">
       <div className="text-center space-y-3">
         <div className="text-5xl">🌍</div>
-        <h3 className="text-2xl sm:text-3xl font-bold text-gray-900">Доступные языки</h3>
-        <p className="text-gray-600 text-base sm:text-lg max-w-2xl mx-auto">
+        <h3 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white">Доступные языки</h3>
+        <p className="text-gray-600 dark:text-gray-300 text-base sm:text-lg max-w-2xl mx-auto">
           Три языка с профессиональными записями, адаптивными уровнями и сотнями реальных диалогов.
         </p>
       </div>
@@ -98,7 +98,7 @@ function TabLanguages() {
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ delay: i * 0.1 }}
-            className="bg-white rounded-2xl shadow-md border border-gray-100 overflow-hidden hover:shadow-xl hover:-translate-y-1 transition-all"
+            className="bg-white dark:bg-gray-800 rounded-2xl shadow-md border border-gray-100 dark:border-gray-700 overflow-hidden hover:shadow-xl hover:-translate-y-1 transition-all"
           >
             <div className={`bg-gradient-to-r ${lang.color} p-5 text-white`}>
               <div className="text-4xl mb-2">{lang.flag}</div>
@@ -106,12 +106,12 @@ function TabLanguages() {
               <span className="text-xs bg-white/20 px-2 py-0.5 rounded-full">{lang.level}</span>
             </div>
             <div className="p-5 space-y-4">
-              <p className="text-gray-600 text-sm leading-relaxed">{lang.desc}</p>
+              <p className="text-gray-600 dark:text-gray-300 text-sm leading-relaxed">{lang.desc}</p>
               <div className="grid grid-cols-3 gap-2">
                 {lang.stats.map(s => (
                   <div key={s.label} className="text-center">
-                    <div className="font-bold text-gray-900 text-lg">{s.val}</div>
-                    <div className="text-gray-500 text-xs">{s.label}</div>
+                    <div className="font-bold text-gray-900 dark:text-white text-lg">{s.val}</div>
+                    <div className="text-gray-500 dark:text-gray-400 text-xs">{s.label}</div>
                   </div>
                 ))}
               </div>
@@ -119,11 +119,11 @@ function TabLanguages() {
           </motion.div>
         ))}
       </div>
-      <div className="bg-amber-50 border border-amber-200 rounded-2xl p-5 sm:p-6 flex gap-4 items-start">
+      <div className="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800/50 rounded-2xl p-5 sm:p-6 flex gap-4 items-start">
         <span className="text-2xl">🔮</span>
         <div>
-          <p className="font-semibold text-amber-800 mb-1">Скоро: новые языки</p>
-          <p className="text-amber-700 text-sm sm:text-base">В разработке — якутский, немецкий, французский и испанский. Следите за обновлениями!</p>
+          <p className="font-semibold text-amber-800 dark:text-amber-400 mb-1">Скоро: новые языки</p>
+          <p className="text-amber-700 dark:text-amber-300 text-sm sm:text-base">В разработке — якутский, немецкий, французский и испанский. Следите за обновлениями!</p>
         </div>
       </div>
     </div>
@@ -147,8 +147,8 @@ function TabRating() {
     <div className="space-y-8">
       <div className="text-center space-y-3">
         <div className="text-5xl">📊</div>
-        <h3 className="text-2xl sm:text-3xl font-bold text-gray-900">Система оценивания</h3>
-        <p className="text-gray-600 text-base sm:text-lg max-w-2xl mx-auto">
+        <h3 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white">Система оценивания</h3>
+        <p className="text-gray-600 dark:text-gray-300 text-base sm:text-lg max-w-2xl mx-auto">
           Баллы от 0 до 10 выставляются мгновенно по четырём критериям. Чем выше балл — тем больше наград!
         </p>
       </div>
@@ -159,7 +159,7 @@ function TabRating() {
             initial={{ opacity: 0, x: -20 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ delay: i * 0.08 }}
-            className={`rounded-2xl border p-5 ${g.color}`}
+            className={`rounded-2xl border p-5 ${g.color.replace('bg-', 'bg-opacity-90 bg-')} dark:bg-opacity-20`}
           >
             <div className="flex items-center gap-3 mb-3">
               <span className="text-2xl">{g.icon}</span>
@@ -168,7 +168,7 @@ function TabRating() {
                 <span className="ml-2 font-medium">{g.label}</span>
               </div>
             </div>
-            <div className="h-2 bg-white/60 rounded-full mb-3 overflow-hidden">
+            <div className="h-2 bg-white/60 dark:bg-gray-800/50 rounded-full mb-3 overflow-hidden">
               <div className={`h-full rounded-full ${g.bar}`} style={{ width: g.width }} />
             </div>
             <p className="text-sm opacity-80">{g.tip}</p>
@@ -176,7 +176,7 @@ function TabRating() {
         ))}
       </div>
       <div>
-        <h4 className="font-bold text-gray-800 text-lg mb-4 text-center">Критерии оценивания</h4>
+        <h4 className="font-bold text-gray-800 dark:text-white text-lg mb-4 text-center">Критерии оценивания</h4>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {criteria.map((c, i) => (
             <motion.div
@@ -184,21 +184,21 @@ function TabRating() {
               initial={{ opacity: 0, y: 15 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.3 + i * 0.07 }}
-              className="bg-white rounded-xl p-4 shadow-md border border-gray-100 text-center"
+              className="bg-white dark:bg-gray-800 rounded-xl p-4 shadow-md border border-gray-100 dark:border-gray-700 text-center"
             >
               <div className="text-3xl mb-2">{c.icon}</div>
-              <h5 className="font-semibold text-gray-900 mb-1 text-sm sm:text-base">{c.name}</h5>
-              <p className="text-gray-500 text-xs sm:text-sm">{c.desc}</p>
+              <h5 className="font-semibold text-gray-900 dark:text-white mb-1 text-sm sm:text-base">{c.name}</h5>
+              <p className="text-gray-500 dark:text-gray-400 text-xs sm:text-sm">{c.desc}</p>
             </motion.div>
           ))}
         </div>
       </div>
-      <div className="bg-gradient-to-r from-purple-50 to-indigo-50 border border-purple-100 rounded-2xl p-5 sm:p-6">
-        <h4 className="font-bold text-purple-800 mb-3 flex items-center gap-2"><span>🏅</span> Награды за высокий балл</h4>
+      <div className="bg-gradient-to-r from-purple-50 to-indigo-50 dark:from-purple-900/20 dark:to-indigo-900/20 border border-purple-100 dark:border-purple-800/50 rounded-2xl p-5 sm:p-6">
+        <h4 className="font-bold text-purple-800 dark:text-purple-300 mb-3 flex items-center gap-2"><span>🏅</span> Награды за высокий балл</h4>
         <div className="grid grid-cols-3 gap-4 text-center">
-          <div><div className="text-3xl">🥉</div><div className="text-sm font-medium text-gray-700">Балл 7–8</div><div className="text-xs text-gray-500">+10 XP</div></div>
-          <div><div className="text-3xl">🥈</div><div className="text-sm font-medium text-gray-700">Балл 8–9</div><div className="text-xs text-gray-500">+25 XP</div></div>
-          <div><div className="text-3xl">🥇</div><div className="text-sm font-medium text-gray-700">Балл 9–10</div><div className="text-xs text-gray-500">+50 XP</div></div>
+          <div><div className="text-3xl">🥉</div><div className="text-sm font-medium text-gray-700 dark:text-gray-300">Балл 7–8</div><div className="text-xs text-gray-500">+10 XP</div></div>
+          <div><div className="text-3xl">🥈</div><div className="text-sm font-medium text-gray-700 dark:text-gray-300">Балл 8–9</div><div className="text-xs text-gray-500">+25 XP</div></div>
+          <div><div className="text-3xl">🥇</div><div className="text-sm font-medium text-gray-700 dark:text-gray-300">Балл 9–10</div><div className="text-xs text-gray-500">+50 XP</div></div>
         </div>
       </div>
     </div>
@@ -248,8 +248,8 @@ function TabExamples() {
     <div className="space-y-8">
       <div className="text-center space-y-3">
         <div className="text-5xl">💬</div>
-        <h3 className="text-2xl sm:text-3xl font-bold text-gray-900">Примеры диалогов</h3>
-        <p className="text-gray-600 text-base sm:text-lg max-w-2xl mx-auto">
+        <h3 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white">Примеры диалогов</h3>
+        <p className="text-gray-600 dark:text-gray-300 text-base sm:text-lg max-w-2xl mx-auto">
           Тренируйтесь в реальных ситуациях. Сотни диалогов по 30 категориям помогут вам говорить уверенно в любых условиях.
         </p>
       </div>
@@ -260,17 +260,17 @@ function TabExamples() {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: i * 0.08 }}
-            className="bg-white rounded-2xl shadow-md border border-gray-100 overflow-hidden"
+            className="bg-white dark:bg-gray-800 rounded-2xl shadow-md border border-gray-100 dark:border-gray-700 overflow-hidden"
           >
-            <div className="bg-gradient-to-r from-blue-50 to-cyan-50 px-5 py-4 flex items-center gap-3 border-b border-gray-100">
+            <div className="bg-gradient-to-r from-blue-50 to-cyan-50 dark:from-gray-700 dark:to-gray-700 px-5 py-4 flex items-center gap-3 border-b border-gray-100 dark:border-gray-700">
               <span className="text-2xl">{d.icon}</span>
-              <h4 className="font-bold text-gray-800 text-base sm:text-lg">{d.title}</h4>
+              <h4 className="font-bold text-gray-800 dark:text-white text-base sm:text-lg">{d.title}</h4>
             </div>
             <div className="p-5 space-y-3">
               {d.lines.map((line, j) => (
                 <div key={j} className={`flex gap-3 ${line.who === 'Вы' ? 'flex-row-reverse' : ''}`}>
-                  <div className={`text-xs font-semibold shrink-0 mt-1 ${line.who === 'Вы' ? 'text-blue-600' : 'text-gray-400'}`}>{line.who}</div>
-                  <div className={`rounded-xl px-3 py-2 text-sm max-w-[80%] ${line.who === 'Вы' ? 'bg-blue-600 text-white ml-auto' : 'bg-gray-100 text-gray-800'}`}>
+                  <div className={`text-xs font-semibold shrink-0 mt-1 ${line.who === 'Вы' ? 'text-blue-600 dark:text-blue-400' : 'text-gray-400'}`}>{line.who}</div>
+                  <div className={`rounded-xl px-3 py-2 text-sm max-w-[80%] ${line.who === 'Вы' ? 'bg-blue-600 text-white ml-auto' : 'bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-200'}`}>
                     {line.text}
                   </div>
                 </div>
@@ -279,11 +279,11 @@ function TabExamples() {
           </motion.div>
         ))}
       </div>
-      <div className="bg-gradient-to-r from-green-50 to-emerald-50 border border-green-100 rounded-2xl p-5 sm:p-6 text-center space-y-3">
-        <p className="text-lg font-semibold text-gray-800">Более 500 диалогов в 30 тематических категориях</p>
+      <div className="bg-gradient-to-r from-green-50 to-emerald-50 dark:from-green-900/20 dark:to-emerald-900/20 border border-green-100 dark:border-green-800/50 rounded-2xl p-5 sm:p-6 text-center space-y-3">
+        <p className="text-lg font-semibold text-gray-800 dark:text-gray-200">Более 500 диалогов в 30 тематических категориях</p>
         <div className="flex flex-wrap justify-center gap-2">
           {['✈️ Аэропорт','🍽️ Ресторан','🛍️ Магазин','💼 Работа','🏥 Больница','🏨 Отель','🚌 Транспорт','🎓 Учёба'].map(tag => (
-            <span key={tag} className="bg-white border border-green-200 text-green-700 text-sm px-3 py-1 rounded-full">{tag}</span>
+            <span key={tag} className="bg-white dark:bg-gray-700 border border-green-200 dark:border-green-800 text-green-700 dark:text-green-400 text-sm px-3 py-1 rounded-full">{tag}</span>
           ))}
         </div>
       </div>
@@ -316,7 +316,7 @@ export default function Home({ onPlay }) {
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="space-y-8 sm:space-y-12 lg:space-y-16">
       {/* Hero */}
       <div className="text-center space-y-4 sm:space-y-6 pt-2 pb-8 sm:pt-4 sm:pb-12 w-full flex flex-col items-center">
-        <motion.h1 initial={{ y: 10, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className="w-full text-center text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-bold text-gray-900 px-4">
+        <motion.h1 initial={{ y: 10, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className="w-full text-center text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-bold text-gray-900 dark:text-white px-4">
           {t('welcome')}
         </motion.h1>
         <motion.div 
@@ -336,7 +336,7 @@ export default function Home({ onPlay }) {
               </div>
               <div>
                 <h3 className="font-bold text-gray-900 dark:text-white text-base">{item.title}</h3>
-                <p className="text-gray-600 dark:text-gray-400 text-sm leading-snug mt-0.5">{item.desc}</p>
+                <p className="text-gray-600 dark:text-gray-300 text-sm leading-snug mt-0.5">{item.desc}</p>
               </div>
             </div>
           ))}
@@ -365,13 +365,13 @@ export default function Home({ onPlay }) {
 
       {/* Карта мира языков */}
       <section className="py-6 sm:py-12">
-        <h2 className="text-xl sm:text-2xl font-bold text-center mb-6 sm:mb-8 text-gray-800 px-4">Карта мира языков</h2>
+        <h2 className="text-xl sm:text-2xl font-bold text-center mb-6 sm:mb-8 text-gray-800 dark:text-white px-4">Карта мира языков</h2>
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
           {THEMES_PREVIEW.map((theme, index) => (
-            <motion.div key={theme.id} initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: index * 0.05 }} className="bg-white rounded-xl sm:rounded-2xl p-4 sm:p-6 shadow-lg hover:shadow-xl cursor-pointer transform hover:-translate-y-2 transition-all border border-blue-100">
+            <motion.div key={theme.id} initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: index * 0.05 }} className="bg-white dark:bg-gray-800 rounded-xl sm:rounded-2xl p-4 sm:p-6 shadow-lg hover:shadow-xl cursor-pointer transform hover:-translate-y-2 transition-all border border-blue-100 dark:border-gray-700">
               <div className="text-3xl sm:text-4xl mb-2 sm:mb-3">{theme.icon}</div>
-              <h3 className="font-semibold text-gray-900 text-center text-sm sm:text-base">{theme.title}</h3>
-              <div className="mt-2 h-1.5 w-full bg-gray-100 rounded-full overflow-hidden">
+              <h3 className="font-semibold text-gray-900 dark:text-white text-center text-sm sm:text-base">{theme.title}</h3>
+              <div className="mt-2 h-1.5 w-full bg-gray-100 dark:bg-gray-700 rounded-full overflow-hidden">
                 <div className="h-full bg-gradient-to-r from-blue-500 to-cyan-400" style={{ width: `${theme.progress}%` }} />
               </div>
             </motion.div>
@@ -381,7 +381,7 @@ export default function Home({ onPlay }) {
 
       {/* О тренажёре — вкладки */}
       <section className="max-w-5xl mx-auto w-full">
-        <h2 className="text-xl sm:text-2xl font-bold text-center mb-6 sm:mb-8 text-gray-800 px-4">{t('aboutTrainer')}</h2>
+        <h2 className="text-xl sm:text-2xl font-bold text-center mb-6 sm:mb-8 text-gray-800 dark:text-white px-4">{t('aboutTrainer')}</h2>
         {/* Tab buttons */}
         <div className="flex flex-wrap justify-center gap-2 mb-6 sm:mb-8 px-4">
           {TABS.map(tab => (
@@ -389,7 +389,7 @@ export default function Home({ onPlay }) {
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
               className={`px-4 sm:px-6 py-2 sm:py-3 rounded-full font-medium transition-all text-sm sm:text-base ${
-                activeTab === tab.id ? 'bg-blue-600 text-white shadow-md' : 'bg-white text-gray-600 hover:bg-blue-50'
+                activeTab === tab.id ? 'bg-blue-600 text-white shadow-md' : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-blue-50 dark:hover:bg-gray-700'
               }`}
             >
               <span className="hidden sm:inline">{tab.icon} </span>{tab.label}
@@ -404,7 +404,7 @@ export default function Home({ onPlay }) {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
             transition={{ duration: 0.25 }}
-            className="bg-gradient-to-br from-blue-50 to-cyan-50 rounded-2xl sm:rounded-3xl p-6 sm:p-8 md:p-10 shadow-lg"
+            className="bg-gradient-to-br from-blue-50 to-cyan-50 dark:from-gray-800 dark:to-gray-900 rounded-2xl sm:rounded-3xl p-6 sm:p-8 md:p-10 shadow-lg border border-white/20"
           >
             <ActiveContent />
           </motion.div>
