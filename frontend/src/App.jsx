@@ -1,9 +1,9 @@
-import { useState, useEffect } from 'react'
-import { useTranslation } from 'react-i18next'
+import { useState, useEffect, useMemo } from 'react'
 import Home from './pages/Home'
 import PlayPage from './pages/Play'
 import Themes from './pages/Themes'
 import Achievements from './pages/Achievements'
+import Subscription from './pages/Subscription'
 import About from './pages/About'
 import FAQ from './pages/FAQ'
 import Contacts from './pages/Contacts'
@@ -12,6 +12,22 @@ import MobileMenu from './components/MobileMenu'
 import AuthModal from './components/AuthModal'
 import ProfileMenu from './components/ProfileMenu'
 import Footer from './components/Footer'
+import {
+  FREE_THEME_COUNT,
+  ensureDeviceTrialLockLocal,
+  applyDeviceTrialToSubscription,
+  getOrCreateDeviceId,
+  setDeviceTrialLockLocal,
+  ensureSubscription,
+  getSubscriptionStatus,
+  getAccessibleThemeIds,
+} from './utils/subscription'
+import {
+  lockDeviceTrial,
+  syncAccountSubscription,
+  createSubscriptionPayment,
+  getSubscriptionPaymentStatus,
+} from './utils/subscriptionApi'
 
 // Navigation tabs
 const NAV_ITEMS = [
@@ -19,6 +35,7 @@ const NAV_ITEMS = [
   { id: 'play', label: 'Play' },
   { id: 'themes', label: 'Темы' },
   { id: 'achievements', label: 'Достижения' },
+  { id: 'subscription', label: 'Подписка' },
 ]
 
 // Themes data (30 categories)
@@ -55,19 +72,43 @@ const THEMES_DATA = [
   { id: 'culture', title: 'Культура', icon: '🎭', description: 'Традиции, искусство' },
 ]
 
-// User state (без гостевого аккаунта — анонимный пользователь)
-const INITIAL_USER = {
-  xp: 0,
-  level: 1,
-  medals: [],
-  unlockedThemes: ['travel', 'food', 'work'], // Первые 3 темы открыты по умолчанию
-  progress: {}, // { [themeId_diff_lang_lang]: { lastIndex: 0, scores: { [index]: score } } }
+const DEFAULT_UNLOCKED_THEME_IDS = THEMES_DATA.slice(0, FREE_THEME_COUNT).map(theme => theme.id)
+const PENDING_PAYMENT_KEY = 'linguaquest_pending_payment'
+
+const createInitialUser = () => {
+  const trialLock = ensureDeviceTrialLockLocal()
+  return {
+    xp: 0,
+    level: 1,
+    medals: [],
+    unlockedThemes: DEFAULT_UNLOCKED_THEME_IDS,
+    progress: {},
+    subscription: applyDeviceTrialToSubscription(undefined, trialLock),
+  }
+}
+
+const areThemeListsEqual = (a = [], b = []) => (
+  a.length === b.length && a.every((themeId, index) => themeId === b[index])
+)
+
+const normalizeUserData = (rawUser = {}) => {
+  const trialLock = ensureDeviceTrialLockLocal()
+  const subscription = applyDeviceTrialToSubscription(ensureSubscription(rawUser.subscription), trialLock)
+  const status = getSubscriptionStatus(subscription)
+
+  return {
+    ...createInitialUser(),
+    ...rawUser,
+    medals: Array.isArray(rawUser.medals) ? rawUser.medals : [],
+    progress: rawUser.progress && typeof rawUser.progress === 'object' ? rawUser.progress : {},
+    subscription,
+    unlockedThemes: getAccessibleThemeIds(THEMES_DATA, status),
+  }
 }
 
 function App() {
-  const { t } = useTranslation()
   const [currentTab, setCurrentTab] = useState('home')
-  const [user, setUser] = useState(INITIAL_USER)
+  const [user, setUser] = useState(createInitialUser)
   const [selectedTheme, setSelectedTheme] = useState(null)
   const [selectedLanguage, setSelectedLanguage] = useState('ru')
   const [selectedDifficulty, setSelectedDifficulty] = useState('words')
@@ -76,7 +117,44 @@ function App() {
   const [audioUrl, setAudioUrl] = useState(null)
   const [userAudio, setUserAudio] = useState(null)
   const [authOpen, setAuthOpen] = useState(false)
+  const [authDefaultTab, setAuthDefaultTab] = useState('login')
+  const [isPaymentPending, setIsPaymentPending] = useState(false)
+  const [subscriptionsApiUnavailable, setSubscriptionsApiUnavailable] = useState(false)
   const [userFromStorage, setUserFromStorage] = useState(null)
+  const deviceId = useMemo(() => getOrCreateDeviceId(), [])
+  const subscriptionStatus = useMemo(() => getSubscriptionStatus(user.subscription), [user.subscription])
+
+  const openAuthModal = (tab = 'login') => {
+    setAuthDefaultTab(tab)
+    setAuthOpen(true)
+  }
+
+  const syncUserWithServer = async (rawUser = {}) => {
+    const normalizedLocalUser = normalizeUserData(rawUser)
+    if (!normalizedLocalUser.email || subscriptionsApiUnavailable) {
+      return normalizedLocalUser
+    }
+
+    try {
+      const response = await syncAccountSubscription({
+        email: normalizedLocalUser.email,
+        deviceId,
+        subscription: normalizedLocalUser.subscription,
+      })
+      return normalizeUserData({
+        ...normalizedLocalUser,
+        subscription: response.subscription,
+      })
+    } catch (error) {
+      if (error?.status === 404) {
+        setSubscriptionsApiUnavailable(true)
+        console.warn('API /api/subscriptions пока недоступен. Проверьте перезапуск backend.')
+        return normalizedLocalUser
+      }
+      console.error('Ошибка синхронизации с сервером:', error)
+      return normalizedLocalUser
+    }
+  }
 
   // Загрузка последней выбранной темы из localStorage
   useEffect(() => {
@@ -93,38 +171,96 @@ function App() {
 
   // Загрузка данных пользователя из localStorage при запуске и изменениях
   useEffect(() => {
-    const loadUser = () => {
+    const loadUser = async () => {
       const savedUser = localStorage.getItem('linguaquest_user')
       if (savedUser) {
         try {
           const parsedUser = JSON.parse(savedUser)
-          setUser(parsedUser)
-          setUserFromStorage(parsedUser)
+          const normalizedUser = await syncUserWithServer(parsedUser)
+          setUser(normalizedUser)
+          setUserFromStorage(normalizedUser)
+          localStorage.setItem('linguaquest_user', JSON.stringify(normalizedUser))
         } catch (error) {
           console.error('Ошибка загрузки данных пользователя:', error)
+          setUser(createInitialUser())
+          setUserFromStorage(null)
         }
       } else {
+        const guestData = localStorage.getItem('linguaquest_guest_user')
+        if (guestData) {
+          try {
+            const parsedGuest = JSON.parse(guestData)
+            const normalizedGuest = normalizeUserData(parsedGuest)
+            setUser(normalizedGuest)
+            localStorage.setItem('linguaquest_guest_user', JSON.stringify(normalizedGuest))
+          } catch (error) {
+            console.error('Ошибка загрузки гостевого профиля:', error)
+            setUser(createInitialUser())
+          }
+        } else {
+          const initialGuest = createInitialUser()
+          setUser(initialGuest)
+          localStorage.setItem('linguaquest_guest_user', JSON.stringify(initialGuest))
+        }
         setUserFromStorage(null)
       }
     }
     
-    loadUser()
+    loadUser().catch((error) => {
+      console.error('Ошибка загрузки пользователя:', error)
+    })
     
     // Слушаем изменения в localStorage
     const handleStorageChange = (e) => {
       if (e.key === 'linguaquest_user') {
-        loadUser()
+        loadUser().catch((error) => {
+          console.error('Ошибка обновления данных пользователя:', error)
+        })
       }
     }
     
     window.addEventListener('storage', handleStorageChange)
     return () => window.removeEventListener('storage', handleStorageChange)
-  }, [])
+  }, [deviceId, subscriptionsApiUnavailable])
+
+  // Синхронизация trial-статуса устройства с backend
+  useEffect(() => {
+    if (subscriptionsApiUnavailable) return
+
+    let isCancelled = false
+
+    const syncDeviceTrial = async () => {
+      try {
+        const trialLock = await lockDeviceTrial(deviceId)
+        setDeviceTrialLockLocal(trialLock)
+        if (!isCancelled) {
+          setUser(prev => normalizeUserData(prev))
+        }
+      } catch (error) {
+        if (error?.status === 404) {
+          if (!isCancelled) {
+            setSubscriptionsApiUnavailable(true)
+            console.warn('API /api/subscriptions/trial-lock вернул 404. Перезапустите backend.')
+          }
+          return
+        }
+        console.error('Ошибка синхронизации trial устройства:', error)
+      }
+    }
+
+    syncDeviceTrial()
+    return () => {
+      isCancelled = true
+    }
+  }, [deviceId, subscriptionsApiUnavailable])
 
   // Обработчик успешной авторизации
-  const handleAuthSuccess = (userData) => {
-    setUserFromStorage(userData)
-    setUser(prev => ({ ...prev, ...userData }))
+  const handleAuthSuccess = async (userData) => {
+    const normalizedUser = await syncUserWithServer(userData)
+    setUserFromStorage(normalizedUser)
+    setUser(normalizedUser)
+    localStorage.setItem('linguaquest_user', JSON.stringify(normalizedUser))
+    localStorage.removeItem('linguaquest_guest_user')
     setAuthOpen(false)
   }
 
@@ -132,22 +268,38 @@ function App() {
   const handleLogout = () => {
     localStorage.removeItem('linguaquest_user')
     setUserFromStorage(null)
-    setUser(INITIAL_USER)
+    const guestData = localStorage.getItem('linguaquest_guest_user')
+    if (guestData) {
+      try {
+        setUser(normalizeUserData(JSON.parse(guestData)))
+        return
+      } catch (error) {
+        console.error('Ошибка восстановления гостевого профиля:', error)
+      }
+    }
+    const initialGuest = createInitialUser()
+    setUser(initialGuest)
+    localStorage.setItem('linguaquest_guest_user', JSON.stringify(initialGuest))
   }
 
   // Обработчик обновления данных пользователя
   const handleUpdateUser = (updatedUser) => {
-    setUser(updatedUser)
-    setUserFromStorage(updatedUser)
-    localStorage.setItem('linguaquest_user', JSON.stringify(updatedUser))
+    const normalizedUser = normalizeUserData(updatedUser)
+    setUser(normalizedUser)
+    if (normalizedUser.email) {
+      setUserFromStorage(normalizedUser)
+      localStorage.setItem('linguaquest_user', JSON.stringify(normalizedUser))
+    } else {
+      localStorage.setItem('linguaquest_guest_user', JSON.stringify(normalizedUser))
+    }
     
     // Обновляем в массиве пользователей
     const usersData = localStorage.getItem('linguaquest_users')
-    if (usersData) {
+    if (usersData && normalizedUser.email) {
       const users = JSON.parse(usersData)
-      const userIndex = users.findIndex(u => u.email === updatedUser.email)
+      const userIndex = users.findIndex(u => String(u.email || '').toLowerCase() === normalizedUser.email)
       if (userIndex !== -1) {
-        users[userIndex] = updatedUser
+        users[userIndex] = normalizedUser
         localStorage.setItem('linguaquest_users', JSON.stringify(users))
       }
     }
@@ -156,20 +308,19 @@ function App() {
   // Сохранение данных пользователя в localStorage — только для авторизованных
   useEffect(() => {
     if (user.email) {
-      // Сохраняем текущую сессию
       localStorage.setItem('linguaquest_user', JSON.stringify(user))
-      // Обновляем в "базе" пользователей
       const usersData = localStorage.getItem('linguaquest_users')
       if (usersData) {
         const users = JSON.parse(usersData)
-        const userIndex = users.findIndex(u => u.email === user.email)
+        const userIndex = users.findIndex(u => String(u.email || '').toLowerCase() === user.email)
         if (userIndex !== -1) {
           users[userIndex] = user
           localStorage.setItem('linguaquest_users', JSON.stringify(users))
         }
       }
+    } else {
+      localStorage.setItem('linguaquest_guest_user', JSON.stringify(user))
     }
-    // Гость: не сохраняем автоматически, прогресс хранится только в памяти
   }, [user])
 
   // Автоматическое повышение уровня: каждые 5000 XP = новый уровень
@@ -180,15 +331,18 @@ function App() {
     }
   }, [user.xp, user.level])
 
-  // Разблокировка тем: уровень 1 → 3 темы, каждый следующий уровень +1 тема
+  // Доступ к темам зависит от тарифа: Pro = все темы, демо/бесплатно = 3 темы
   useEffect(() => {
-    const themesToUnlock = Math.min(2 + user.level, THEMES_DATA.length)
-    const unlockedThemeIds = THEMES_DATA.slice(0, themesToUnlock).map(t => t.id)
-    
-    if (unlockedThemeIds.length > user.unlockedThemes.length) {
-      setUser(prev => ({ ...prev, unlockedThemes: unlockedThemeIds }))
+    const accessibleThemeIds = getAccessibleThemeIds(THEMES_DATA, subscriptionStatus)
+    if (!areThemeListsEqual(accessibleThemeIds, user.unlockedThemes)) {
+      setUser(prev => ({ ...prev, unlockedThemes: accessibleThemeIds }))
     }
-  }, [user.level, user.unlockedThemes.length])
+
+    if (selectedTheme && !accessibleThemeIds.includes(selectedTheme.id)) {
+      const fallbackTheme = THEMES_DATA.find(theme => accessibleThemeIds.includes(theme.id)) || null
+      setSelectedTheme(fallbackTheme)
+    }
+  }, [subscriptionStatus.tier, subscriptionStatus.proEndsAt, user.unlockedThemes, selectedTheme])
 
   const handlePlayTheme = (theme) => {
     setSelectedTheme(theme)
@@ -205,6 +359,11 @@ function App() {
   }
 
   const handleScore = (newScore, themeId, difficulty, lang, index) => {
+    if (typeof newScore !== 'number' || Number.isNaN(newScore)) {
+      setScore(null)
+      return
+    }
+
     setScore(newScore)
     
     if (themeId && difficulty && lang && index !== undefined) {
@@ -268,6 +427,94 @@ function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
+  const handleSubscribe = async (planId) => {
+    if (!user.email) {
+      navigate('subscription')
+      openAuthModal('register')
+      return
+    }
+
+    try {
+      setIsPaymentPending(true)
+      const payment = await createSubscriptionPayment({
+        email: user.email,
+        planId,
+        deviceId,
+        returnUrl: window.location.origin,
+      })
+
+      if (!payment.confirmationUrl) {
+        throw new Error('Не удалось получить ссылку оплаты YooKassa')
+      }
+
+      localStorage.setItem(PENDING_PAYMENT_KEY, JSON.stringify({
+        paymentId: payment.paymentId,
+        email: user.email,
+        deviceId,
+      }))
+
+      window.location.href = payment.confirmationUrl
+    } catch (error) {
+      console.error('Ошибка старта оплаты:', error)
+      alert(error.message || 'Не удалось начать оплату подписки')
+      setIsPaymentPending(false)
+    }
+  }
+
+  // Проверяем статус платежа после возврата из YooKassa
+  useEffect(() => {
+    const pendingRaw = localStorage.getItem(PENDING_PAYMENT_KEY)
+    if (!pendingRaw || !user.email) return
+
+    let pendingPayment = null
+    try {
+      pendingPayment = JSON.parse(pendingRaw)
+    } catch (error) {
+      console.error('Ошибка чтения pending payment:', error)
+      localStorage.removeItem(PENDING_PAYMENT_KEY)
+      return
+    }
+
+    if (!pendingPayment?.paymentId || pendingPayment.email !== user.email) {
+      return
+    }
+
+    let isCancelled = false
+    const checkPayment = async () => {
+      try {
+        setIsPaymentPending(true)
+        const paymentStatus = await getSubscriptionPaymentStatus({
+          paymentId: pendingPayment.paymentId,
+          email: user.email,
+          deviceId,
+        })
+
+        if (isCancelled) return
+
+        if (paymentStatus.status === 'succeeded' && paymentStatus.subscription) {
+          localStorage.removeItem(PENDING_PAYMENT_KEY)
+          handleUpdateUser({ ...user, subscription: paymentStatus.subscription })
+          navigate('play')
+          alert('Оплата прошла успешно. Подписка Pro активирована.')
+        } else if (paymentStatus.status === 'canceled') {
+          localStorage.removeItem(PENDING_PAYMENT_KEY)
+          alert('Платеж отменен.')
+        }
+      } catch (error) {
+        console.error('Ошибка проверки платежа:', error)
+      } finally {
+        if (!isCancelled) {
+          setIsPaymentPending(false)
+        }
+      }
+    }
+
+    checkPayment()
+    return () => {
+      isCancelled = true
+    }
+  }, [user.email, deviceId])
+
   const renderContent = () => {
     switch (currentTab) {
       case 'home': return <Home onPlay={() => navigate('play')} />
@@ -287,9 +534,26 @@ function App() {
         onChangeTheme={() => navigate('themes')}
         userProgress={user.progress || {}}
         onSaveProgress={handleSaveProgress}
+        canUsePremiumVoices={subscriptionStatus.canUsePremiumVoices}
+        canUseAIScoring={subscriptionStatus.canUseAIScoring}
+        subscriptionStatus={subscriptionStatus}
+        onOpenSubscription={() => navigate('subscription')}
       />
-      case 'themes': return <Themes themes={THEMES_DATA} onPlay={handlePlayTheme} unlockedThemes={user.unlockedThemes} userProgress={user.progress || {}} />
+      case 'themes': return <Themes
+        themes={THEMES_DATA}
+        onPlay={handlePlayTheme}
+        unlockedThemes={user.unlockedThemes}
+        userProgress={user.progress || {}}
+        subscriptionStatus={subscriptionStatus}
+        onOpenSubscription={() => navigate('subscription')}
+      />
       case 'achievements': return <Achievements user={user} />
+      case 'subscription': return <Subscription
+        subscriptionStatus={subscriptionStatus}
+        onSubscribe={handleSubscribe}
+        isAuthenticated={Boolean(user.email)}
+        isPaymentPending={isPaymentPending}
+      />
       case 'about': return <About onNavigate={navigate} />
       case 'faq': return <FAQ onNavigate={navigate} />
       case 'contacts': return <Contacts onNavigate={navigate} />
@@ -335,13 +599,13 @@ function App() {
                   <span className="text-sm font-medium text-gray-600 dark:text-gray-300">XP: {user.xp}</span>
                   <span className="text-sm font-medium text-gray-600 dark:text-gray-300">Уровень: {user.level}</span>
                   <button 
-                    onClick={() => setAuthOpen(true)} 
+                    onClick={() => openAuthModal('login')} 
                     className="px-4 py-2 bg-blue-600 text-white rounded-md text-sm font-medium hover:bg-blue-700 transition-colors dark:bg-blue-500 dark:hover:bg-blue-600"
                   >
                     Вход
                   </button>
                   <button 
-                    onClick={() => setAuthOpen(true)} 
+                    onClick={() => openAuthModal('register')} 
                     className="px-4 py-2 bg-gray-100 text-gray-700 rounded-md text-sm font-medium hover:bg-gray-200 transition-colors dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600"
                   >
                     Регистрация
@@ -360,8 +624,8 @@ function App() {
                 setCurrentTab={setCurrentTab}
                 user={user}
                 navItems={NAV_ITEMS}
-                onAuthClick={() => setAuthOpen(true)}
-                onUserClick={() => setAuthOpen(true)}
+                onAuthClick={() => openAuthModal('login')}
+                onUserClick={() => openAuthModal('login')}
                 onLogout={handleLogout}
               />
             </div>
@@ -375,7 +639,12 @@ function App() {
 
       <Footer onNavigate={navigate} />
 
-              <AuthModal isOpen={authOpen} onClose={() => setAuthOpen(false)} onAuthSuccess={handleAuthSuccess} />
+              <AuthModal
+                isOpen={authOpen}
+                defaultTab={authDefaultTab}
+                onClose={() => setAuthOpen(false)}
+                onAuthSuccess={handleAuthSuccess}
+              />
     </div>
   )
 }

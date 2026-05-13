@@ -75,6 +75,9 @@ DB_PASSWORD=your_db_password
 DB_PORT=5432
 NODE_ENV=production
 GEMINI_API_KEY=AIzaSyCTTpAxZBc5prJ_hlExiMxhP22osW2KjLk
+YOOKASSA_SHOP_ID=your_shop_id
+YOOKASSA_SECRET_KEY=your_secret_key
+YOOKASSA_RETURN_URL=https://your-project.vercel.app
 ```
 
 ### 5. Деплой проекта

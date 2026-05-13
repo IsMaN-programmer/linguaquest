@@ -1,7 +1,16 @@
 import { useState, useEffect } from 'react'
 import { X, User, LockKeyhole } from 'lucide-react'
+import {
+  createTrialSubscription,
+  ensureSubscription,
+  ensureDeviceTrialLockLocal,
+  applyDeviceTrialToSubscription,
+} from '../utils/subscription'
 
-export default function AuthModal({ isOpen, onClose, onAuthSuccess }) {
+const TRIAL_THEME_IDS = ['travel', 'food', 'work']
+const GMAIL_REGEX = /^[a-z0-9._%+-]+@gmail\.com$/i
+
+export default function AuthModal({ isOpen, onClose, onAuthSuccess, defaultTab = 'login' }) {
   const [activeTab, setActiveTab] = useState('login')
   const [formData, setFormData] = useState({
     email: '',
@@ -19,31 +28,53 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess }) {
     return () => window.removeEventListener('keydown', handleEsc)
   }, [onClose])
 
+  useEffect(() => {
+    if (isOpen) {
+      setActiveTab(defaultTab === 'register' ? 'register' : 'login')
+      setError('')
+    }
+  }, [isOpen, defaultTab])
+
   const handleSubmit = (e) => {
     e.preventDefault()
     setError('')
+    const normalizedEmail = formData.email.trim().toLowerCase()
+    const normalizedUsername = formData.username.trim()
+    const deviceTrialLock = ensureDeviceTrialLockLocal()
     
     if (activeTab === 'register' && formData.username && formData.email && formData.password) {
+      if (!normalizedUsername) {
+        setError('Введите имя пользователя')
+        return
+      }
+
+      if (!GMAIL_REGEX.test(normalizedEmail)) {
+        setError('Для регистрации используйте Gmail: пример@gmail.com')
+        return
+      }
+
       // Получаем всех пользователей
       const usersData = localStorage.getItem('linguaquest_users')
       const users = usersData ? JSON.parse(usersData) : []
       
       // Проверяем, не существует ли уже пользователь с таким email
-      const existingUser = users.find(u => u.email === formData.email)
+      const existingUser = users.find(u => String(u.email || '').toLowerCase() === normalizedEmail)
       if (existingUser) {
         setError('Пользователь с таким email уже существует')
         return
       }
       
       const newUser = {
-        email: formData.email,
-        username: formData.username,
+        email: normalizedEmail,
+        username: normalizedUsername,
         password: formData.password, // Сохраняем пароль (в реальном приложении нужно хешировать!)
         xp: 0,
         level: 1,
         medals: [],
-        unlockedThemes: ['travel', 'food', 'work'],
-        name: formData.username,
+        unlockedThemes: TRIAL_THEME_IDS,
+        progress: {},
+        subscription: applyDeviceTrialToSubscription(createTrialSubscription(), deviceTrialLock),
+        name: normalizedUsername,
         createdAt: new Date().toISOString()
       }
       
@@ -57,25 +88,43 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess }) {
       onClose()
       
     } else if (activeTab === 'login' && formData.email && formData.password) {
+      if (!GMAIL_REGEX.test(normalizedEmail)) {
+        setError('Введите Gmail-адрес, который использовали при регистрации')
+        return
+      }
+
       // Получаем всех пользователей
       const usersData = localStorage.getItem('linguaquest_users')
       const users = usersData ? JSON.parse(usersData) : []
       
       // Ищем пользователя с таким email и паролем
-      const user = users.find(u => u.email === formData.email && u.password === formData.password)
+      const user = users.find(u => String(u.email || '').toLowerCase() === normalizedEmail && u.password === formData.password)
       
       if (user) {
+        const normalizedUser = {
+          ...user,
+          email: normalizedEmail,
+          progress: user.progress && typeof user.progress === 'object' ? user.progress : {},
+          medals: Array.isArray(user.medals) ? user.medals : [],
+          subscription: applyDeviceTrialToSubscription(ensureSubscription(user.subscription), deviceTrialLock),
+          unlockedThemes: Array.isArray(user.unlockedThemes) && user.unlockedThemes.length > 0
+            ? user.unlockedThemes
+            : TRIAL_THEME_IDS,
+        }
+
         // Обновляем время последнего входа
-        user.lastLogin = new Date().toISOString()
+        normalizedUser.lastLogin = new Date().toISOString()
         
         // Обновляем пользователя в массиве
-        const userIndex = users.findIndex(u => u.email === formData.email)
-        users[userIndex] = user
-        localStorage.setItem('linguaquest_users', JSON.stringify(users))
+        const userIndex = users.findIndex(u => String(u.email || '').toLowerCase() === normalizedEmail)
+        if (userIndex !== -1) {
+          users[userIndex] = normalizedUser
+          localStorage.setItem('linguaquest_users', JSON.stringify(users))
+        }
         
         // Устанавливаем текущего пользователя
-        localStorage.setItem('linguaquest_user', JSON.stringify(user))
-        if (onAuthSuccess) onAuthSuccess(user)
+        localStorage.setItem('linguaquest_user', JSON.stringify(normalizedUser))
+        if (onAuthSuccess) onAuthSuccess(normalizedUser)
         onClose()
       } else {
         setError('Неверный email или пароль')

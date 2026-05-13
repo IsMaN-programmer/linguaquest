@@ -21,11 +21,13 @@ const userRoutes = require('./routes/userRoutes')
 const themeRoutes = require('./routes/themeRoutes')
 const audioRoutes = require('./routes/audioRoutes')
 const achievementRoutes = require('./routes/achievementRoutes')
+const subscriptionRoutes = require('./routes/subscriptionRoutes')
 
 app.use('/api/users', userRoutes)
 app.use('/api/themes', themeRoutes)
 app.use('/api/audio', audioRoutes)
 app.use('/api/achievements', achievementRoutes)
+app.use('/api/subscriptions', subscriptionRoutes)
 
 // Health check
 app.get('/api/health', (req, res) => {

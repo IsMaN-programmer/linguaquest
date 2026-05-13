@@ -111,6 +111,10 @@ export default function PlayPage({
   onChangeTheme,
   userProgress,
   onSaveProgress,
+  canUsePremiumVoices,
+  canUseAIScoring,
+  subscriptionStatus,
+  onOpenSubscription,
 }) {
   const { t } = useTranslation()
   const [isPlaying, setIsPlaying] = useState(false)
@@ -163,6 +167,14 @@ export default function PlayPage({
     setSelectedVoiceName('')
     selectedVoiceNameRef.current = ''
   }, [selectedLanguage])
+
+  // В демо после окончания триала оставляем только механический голос
+  useEffect(() => {
+    if (!canUsePremiumVoices && selectedVoiceName) {
+      setSelectedVoiceName('')
+      selectedVoiceNameRef.current = ''
+    }
+  }, [canUsePremiumVoices, selectedVoiceName])
 
   const recognitionRef = useRef(null)
   const audioRef = useRef(null)
@@ -309,6 +321,15 @@ export default function PlayPage({
       const similarity = calculateSimilarity(transcript, referenceText)
       const newScore = Math.round(similarity * 10)
       
+      if (!canUseAIScoring) {
+        setTimeout(() => {
+          onScore(null)
+          setShowFeedback(true)
+          setFeedbackMessage('Демо безлимит закончился. Оценка ИИ доступна в Pro.')
+        }, 500)
+        return
+      }
+
       setTimeout(() => {
         onScore(newScore, currentTheme.id, selectedDifficulty, selectedLanguage, currentIndex)
         setShowFeedback(true)
@@ -399,6 +420,22 @@ export default function PlayPage({
 
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="max-w-4xl mx-auto">
+      {subscriptionStatus?.isTrialExpired && !subscriptionStatus?.isProActive && (
+        <div className="mb-5 rounded-xl border border-amber-200 bg-amber-50 dark:bg-amber-900/20 dark:border-amber-700 px-4 py-3">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <p className="text-sm sm:text-base text-amber-800 dark:text-amber-200">
+              Демо безлимит закончился: доступен только механический голос и отключена оценка ИИ.
+            </p>
+            <button
+              onClick={onOpenSubscription}
+              className="px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-sm font-semibold transition-colors"
+            >
+              Оформить Pro
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Language Selection */}
       <div className="mb-6 sm:mb-8">
         <h2 className="text-xl sm:text-2xl font-bold mb-3 sm:mb-4 text-gray-800 dark:text-white">{t('selectLanguage')}</h2>
@@ -423,7 +460,7 @@ export default function PlayPage({
         </div>
 
         {(() => {
-          const filteredVoices = filterVoicesByLang(voices, selectedLanguage)
+          const filteredVoices = canUsePremiumVoices ? filterVoicesByLang(voices, selectedLanguage) : []
           const isLoading = voices.length === 0
           
           return (
@@ -447,14 +484,25 @@ export default function PlayPage({
                       </div>
                       <select
                         value={selectedVoiceName}
+                        disabled={!canUsePremiumVoices}
                         onChange={(e) => {
                           const name = e.target.value
                           setSelectedVoiceName(name)
                           selectedVoiceNameRef.current = name
                         }}
-                        className="appearance-none w-full bg-transparent px-4 py-2.5 text-sm font-medium text-gray-700 dark:text-gray-200 cursor-pointer outline-none focus:ring-0"
+                        className={`appearance-none w-full bg-transparent px-4 py-2.5 text-sm font-medium outline-none focus:ring-0 ${
+                          canUsePremiumVoices
+                            ? 'text-gray-700 dark:text-gray-200 cursor-pointer'
+                            : 'text-gray-400 dark:text-gray-500 cursor-not-allowed'
+                        }`}
                       >
-                        <option value="">{isLoading ? '⏳ Загрузка голосов...' : '✨ Автоматический голос'}</option>
+                        <option value="">
+                          {!canUsePremiumVoices
+                            ? '🔒 Только механический голос (демо)'
+                            : isLoading
+                              ? '⏳ Загрузка голосов...'
+                              : '✨ Автоматический голос'}
+                        </option>
                         {filteredVoices.map(v => {
                           const gender = getVoiceGender(v.name)
                           const icon = gender === 'female' ? '👩' : gender === 'male' ? '👨' : '🎤'
@@ -589,6 +637,14 @@ export default function PlayPage({
                         isCurrentLine ? 'text-blue-900 dark:text-blue-100 font-medium' :
                         isDone ? 'text-gray-500 dark:text-gray-400' : 'text-gray-400 dark:text-gray-600'
                       }`}>{line.text}</p>
+                      {selectedLanguage !== 'ru' && (
+                        <p className={`text-xs sm:text-sm italic mt-0.5 ${
+                          isCurrentLine ? 'text-blue-700/80 dark:text-blue-300/80 font-medium' :
+                          isDone ? 'text-gray-400 dark:text-gray-500' : 'text-gray-400/60 dark:text-gray-600/60'
+                        }`}>
+                          {themesContent[currentTheme?.id]?.[selectedDifficulty]?.['ru']?.[currentIndex]?.lines?.[idx]?.text}
+                        </p>
+                      )}
                       {/* Кнопка прослушать — только для текущей строки */}
                       {isCurrentLine && (
                         <button onClick={handleAudioPlay} className="mt-2 flex items-center gap-1.5 text-xs text-blue-600 dark:text-blue-400 hover:underline">
@@ -659,11 +715,18 @@ export default function PlayPage({
                     <PlayIcon />
                   )}
                 </button>
-                <div className="flex-1">
+                 <div className="flex-1 flex flex-col gap-0.5">
                   {currentContent && currentContent.length > 0 ? (
-                    <span className="text-gray-800 dark:text-gray-200 text-lg sm:text-xl font-medium">
-                      {typeof currentContent[currentIndex] === 'string' ? currentContent[currentIndex] : 'Нет данных'}
-                    </span>
+                    <>
+                      <span className="text-gray-800 dark:text-gray-200 text-lg sm:text-xl font-semibold leading-tight">
+                        {typeof currentContent[currentIndex] === 'string' ? currentContent[currentIndex] : 'Нет данных'}
+                      </span>
+                      {selectedLanguage !== 'ru' && (
+                        <span className="text-gray-500 dark:text-gray-400 text-sm sm:text-base italic font-medium leading-tight">
+                          {themesContent[currentTheme?.id]?.[selectedDifficulty]?.['ru']?.[currentIndex]}
+                        </span>
+                      )}
+                    </>
                   ) : (
                     <span className="text-gray-600 dark:text-gray-300 text-sm sm:text-base">
                       {currentTheme?.title} — {LEVELS.find(l => l.id === selectedDifficulty)?.label}
@@ -711,19 +774,29 @@ export default function PlayPage({
           {/* Score Feedback */}
           <AnimatePresence>
             {showFeedback && (
-              <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="bg-white dark:bg-gray-800 rounded-xl sm:rounded-2xl p-4 sm:p-6 border-2 text-center" style={{ borderColor: score >= 8 ? '#22c55e' : score >= 6 ? '#f59e0b' : '#ef4444' }}>
-                <div className="flex flex-col sm:flex-row items-center justify-center gap-3 mb-4">
-                  <div className={`text-5xl sm:text-6xl ${score >= 8 ? 'text-green-500' : score >= 6 ? 'text-yellow-500' : 'text-red-500'}`}>
-                    {score >= 8 ? '🏆' : score >= 6 ? '👍' : '🔄'}
+              canUseAIScoring && typeof score === 'number' ? (
+                <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="bg-white dark:bg-gray-800 rounded-xl sm:rounded-2xl p-4 sm:p-6 border-2 text-center" style={{ borderColor: score >= 8 ? '#22c55e' : score >= 6 ? '#f59e0b' : '#ef4444' }}>
+                  <div className="flex flex-col sm:flex-row items-center justify-center gap-3 mb-4">
+                    <div className={`text-5xl sm:text-6xl ${score >= 8 ? 'text-green-500' : score >= 6 ? 'text-yellow-500' : 'text-red-500'}`}>
+                      {score >= 8 ? '🏆' : score >= 6 ? '👍' : '🔄'}
+                    </div>
+                    <div>
+                      <span className="text-3xl sm:text-4xl font-bold block" style={{ color: score >= 8 ? '#22c55e' : score >= 6 ? '#f59e0b' : '#ef4444' }}>
+                        {score}/10
+                      </span>
+                      <span className="text-gray-600 dark:text-gray-400 text-xs sm:text-sm block mt-1">{feedbackMessage}</span>
+                    </div>
                   </div>
-                  <div>
-                    <span className="text-3xl sm:text-4xl font-bold block" style={{ color: score >= 8 ? '#22c55e' : score >= 6 ? '#f59e0b' : '#ef4444' }}>
-                      {score}/10
-                    </span>
-                    <span className="text-gray-600 dark:text-gray-400 text-xs sm:text-sm block mt-1">{feedbackMessage}</span>
+                </motion.div>
+              ) : (
+                <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="bg-white dark:bg-gray-800 rounded-xl sm:rounded-2xl p-4 sm:p-6 border-2 border-amber-300 text-center">
+                  <div className="flex items-center justify-center gap-2 text-amber-700 dark:text-amber-300 mb-2">
+                    <AlertCircle className="w-5 h-5" />
+                    <span className="font-semibold">Оценка ИИ недоступна</span>
                   </div>
-                </div>
-              </motion.div>
+                  <p className="text-sm text-gray-700 dark:text-gray-300">{feedbackMessage}</p>
+                </motion.div>
+              )
             )}
           </AnimatePresence>
         </div>
